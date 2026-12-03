@@ -11,10 +11,12 @@ export const COPY = {
     scope:
       'It detects pixel change. It does not recognise faces or people, and it is not a security system.',
     sharedComputer: 'Anyone using this browser profile can open the event library.',
+    livePreview: 'Live preview',
   },
 
   nav: {
     label: 'Main',
+    skip: 'Skip to main content',
     app: 'App',
     how: 'How it works',
     resources: 'Resources',
@@ -65,6 +67,7 @@ export const COPY = {
     eventDeleted: 'Event deleted.',
     allDeleted: 'All MotionGuard data on this device was deleted.',
     zoneSet: 'Focus Zone set. Motion outside it is ignored.',
+    zonePreset: 'Focus Zone: {name}. Motion outside it is ignored.',
     zoneCleared: 'Focus Zone cleared. The whole picture is watched.',
     storageUnavailable:
       'Events cannot be saved in this browser window. Detection still works, but nothing will be kept.',
@@ -105,6 +108,8 @@ export const COPY = {
     sensitivity: {
       label: 'Sensitivity',
       help: 'Higher catches subtle motion but gives more false alarms from camera noise and changing light. Lower ignores small changes but may miss slow or faint movement.',
+      // Shown under the slider while MOG2 is selected (the slider is off).
+      mog2Note: 'Sensitivity only applies to frame differencing. Background subtraction (MOG2) adapts on its own.',
     },
     minAreaPct: {
       label: 'Minimum object size (% of the watched area)',
@@ -129,7 +134,17 @@ export const COPY = {
       help: 'Drag a rectangle on the picture. Motion outside it is ignored. Use it to skip a window, a TV or a busy street.',
       none: 'No zone: the whole picture is watched.',
       active: 'Focus Zone is on.',
-      keyboardNote: 'Dragging needs a pointer. Without one, use the Clear zone button to watch the whole picture.',
+      keyboardNote: 'No mouse or touch? Pick a preset from the list instead. It does the same as dragging.',
+      presetsLabel: 'Focus Zone preset',
+      presets: {
+        full: 'Whole picture (no zone)',
+        center: 'Center',
+        left: 'Left half',
+        right: 'Right half',
+        top: 'Top half',
+        bottom: 'Bottom half',
+        custom: 'Custom (drawn on the picture)',
+      },
     },
     saveSnapshots: {
       label: 'Save snapshots',
