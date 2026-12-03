@@ -14,3 +14,7 @@
 Result: **PASS**. 605 s, 4589 frames processed, 303 stats samples; `liveMats` 13 and `heapMB` 128 at every sample from t=2 s to t=606 s; 0 console/page errors.
 | 2026-12-03 | working tree after T-206 (db.js) + Uma's beforeId change | `node tests/run-all.js`; `node tests/mutations.js M1 M2 M4 M5 M6 M8 M9 M10` | same as above | run-all: `PASS 15 · FAIL 0 · PENDING 0`, VERDICT PASS (spec 13 now 32 checks, 2.8s). Mutations M1, M2, M4, M5, M6, M8, M9, M10 CAUGHT. M3, M7, M11-M15 not re-run after T-206 | Pass |
 | 2026-12-03 | working tree | spec 13 pending-open check (db.js finding 4): other tab holds a connection and has a pending deleteDatabase; this tab calls openDB() (pending) then deleteEverything() | same | while blocked: open pending, delete pending, onBlocked NOT fired (the request is queued behind the other tab's delete, so the browser does not report it yet). After the other tab closes: deleteEverything resolved, the stale openDB() rejected with AbortError, database gone | Pass (onBlocked-fires part not feasible, see HANDOFF) |
+
+## 2026-12-03 · Release gate (T-500, run by orchestrator after T-206/T-207/T-208)
+- `STRICT=1 node tests/run-all.js` on a quiet machine: **PASS 15 · FAIL 0 · PENDING 0, VERDICT: PASS** (spec 11 soak 66.9 s; total ≈ 5 min).
+- `node tests/mutations.js` (all 15 mutations M1–M15, after the db.js changes): **15/15 CAUGHT**, e.g. M14 Mat leak → liveMats 73→513, M11 150 ms main-thread block → long task 160 ms, M9 swallowed DataCloneError → spec 13 rollback check.

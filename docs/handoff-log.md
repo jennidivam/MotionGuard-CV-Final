@@ -28,3 +28,15 @@ How the MotionGuard app was built by the agent team in [`CLAUDE.md`](../CLAUDE.m
 | T-403 | meta-agent (Milo) | sonnet | Synced idb-contract, privacy-guardrails rule 7, Contract C (deleteEverything waits on blocked; saveEvent DataError), qa-tester agent, docs/04, 06, 07 and knowledge notes with v1 as shipped (no by_peakRatio, no retentionDays) | Grep for stale terms clean; orchestrator ran audit_team.py: 0 errors | — |
 | T-206 | indexeddb-expert (Ines) | sonnet | `db.js`: DataError for non-finite startedAt / non-Blob snapshot; getSnapshotURL null for non-Blob; `listEvents` optional `beforeId`; `deleteEverything` closes the live connection instead of awaiting a pending open | run-all: 14/15 (spec 13 aborted because its probes expected the old behaviour); scratch copy with catches: all checks pass except the old DataCloneError expectation; finding 4 by code reading only | Quinn (T-207 spec 13), Uma (T-208 callers pass beforeId), Juno (Contract C + skill: beforeId) |
 | T-207 | qa-tester (Quinn) | sonnet | Spec 13 updated for T-206: DataError checks, real-Blob atomicity rollback, same-millisecond `beforeId` paging (5 events, each exactly once), pending-open-then-delete test | run-all PASS 15 / FAIL 0; spec 13 32 checks; mutations M1 M2 M4–M6 M8–M10 caught | — |
+| T-208 | ui-designer (Uma) | sonnet | `ui-timeline.js` pages with `before` + `beforeId`; confirmed a `DataError` save shows the generic storage message without crashing | `node --check`; specs 01–10, 11b, 12–14 passed in reruns | — |
+
+## Release gate (T-500, Juno)
+
+| Check | Command | Observed |
+|---|---|---|
+| Acceptance suite, strict | `STRICT=1 node tests/run-all.js` | PASS 15 · FAIL 0 · PENDING 0 |
+| Mutation checks | `node tests/mutations.js` | 15/15 deliberate bugs caught |
+| 10-minute memory soak | `SOAK_SECONDS=600 node tests/specs/11-mat-soak.js` | PASS: 605 s, 4,589 frames, liveMats 13 and heap 128 MB at all 303 samples |
+| Team definitions | `python3 knowledge/meta-agent/examples/audit_team.py .` | 0 errors, 2 colour warnings |
+
+Open after release (not run): real webcam, Firefox, Safari, mobile, screen reader, live Netlify header check, 20-cycle start/stop soak with a real camera, the hung-worker watchdog in the integrated UI, camera error paths with real devices.
