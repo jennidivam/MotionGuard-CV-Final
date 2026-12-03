@@ -16,6 +16,7 @@ MotionGuard lets a user voluntarily turn on their webcam, detects movement in re
 | [05](05-netlify-deployment.md) | **Netlify static deployment** | Folder layout, `netlify.toml`, headers (CSP, Permissions-Policy), `application/wasm`, caching defaults and immutable vendor files, deploy methods, checklist |
 | [06](06-troubleshooting.md) | **Troubleshooting with Chrome DevTools** | Camera permission errors, OpenCV load failures, hung workers, IndexedDB issues, memory leaks (Task Manager, Performance, heap snapshots) |
 | [07](07-privacy-responsible-design.md) | **Privacy and responsible design** | Opt-in, visible camera indicator, Stop control, no transmission (enforced by CSP), data minimisation, honest scope, demo verification script |
+| [Roster](expert-roster.md) | **Expert-agent team** | The 10 agents (4 required, 5 supporting, 1 meta-agent): names, roles, skills, shared skills, knowledge folders, models, contracts, file ownership, workflow |
 
 ## Architecture in one picture
 
