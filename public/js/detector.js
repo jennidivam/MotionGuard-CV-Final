@@ -65,6 +65,8 @@ export function createDetector({
   let worker = null;
   let inFlightT = null;          // `t` of the frame being processed, or null
   let lastT = 0;                 // `t` of the last frame sent
+  let session = 0;               // +1 on every start()/stop()/worker restart
+  let inFlightSession = 0;       // session the in-flight frame was submitted in
   let watchdogTimer = 0;
   let loadTimer = 0;
   let lastStart = null;          // {width, height, settings} while detection should be running
@@ -219,6 +221,7 @@ export function createDetector({
         if (lastStart && state === 'ready') {
           // Detection was running (or start() was called while loading): resume it. The new
           // worker has an empty background model, so the first result(s) are `warmup`.
+          session += 1;
           worker.postMessage({ type: 'start', ...lastStart });
           setState('running');
         }
@@ -229,8 +232,11 @@ export function createDetector({
         break;
       case 'result': {
         if (msg.t !== inFlightT) return; // not the frame we are waiting for (stale)
+        const sameSession = inFlightSession === session;
         clearInFlight();
-        if (state !== 'running') return; // answered after stop(): free the slot, draw nothing
+        // Free the slot but deliver nothing when the frame belongs to an earlier session:
+        // answered after stop(), or after stop()+start() / a re-start() for a new size.
+        if (state !== 'running' || !sameSession) return;
         const now = performance.now();
         resultTimes.push(now);
         while (resultTimes.length > 2 && now - resultTimes[0] > METRICS_WINDOW_MS) resultTimes.shift();
@@ -244,6 +250,7 @@ export function createDetector({
         if (msg.t !== undefined) {
           if (msg.t !== inFlightT) return; // stale frame answer
           info.t = msg.t;
+          if (inFlightSession !== session && msg.code !== 'aborted') { clearInFlight(); return; }
           clearInFlight();
         }
         if (msg.code === 'aborted') {
@@ -276,12 +283,15 @@ export function createDetector({
     /**
      * Starts (or re-configures) detection for frames of width × height processing pixels.
      * If the engine is still loading or restarting, the start is remembered and applied as soon
-     * as it is ready. Calling it again while running resets the background model.
+     * as it is ready. Calling it again while running resets the background model; the result of
+     * a frame submitted before that call is not delivered. width/height: integers 16..4096.
      * @returns {boolean} false if the detector is failed/destroyed or the arguments are invalid
      */
     start(width, height, settings) {
       if (state === 'failed' || state === 'destroyed') return false;
-      if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return false;
+      if (!Number.isInteger(width) || !Number.isInteger(height) ||
+          width < 16 || height < 16 || width > 4096 || height > 4096) return false; // pipeline limits
+      session += 1;
       lastStart = { width, height, settings };
       resetRate();
       if (state === 'ready' || state === 'running') {
@@ -317,6 +327,7 @@ export function createDetector({
         return false;
       }
       inFlightT = t;
+      inFlightSession = session;
       watchdogTimer = setTimeout(onWatchdog, watchdogMs, t);
       return true;
     },
@@ -326,6 +337,7 @@ export function createDetector({
      * so start() is instant. A frame still in flight is answered but not delivered to onResult.
      */
     stop() {
+      session += 1;
       lastStart = null;
       resetRate();
       if (state === 'running') {

@@ -7,7 +7,8 @@ const { sel } = require('../lib/ui');
 const { pass, fail, sleep } = require('../lib/util');
 
 const snapshot = (page) => page.evaluate((q) => ({
-  tracks: window.__gum.streams.flatMap((s) => s.getTracks().map((t) => t.readyState)),
+  tracks: (window.__gum.streams.length ? window.__gum.streams[window.__gum.streams.length - 1].getTracks() : []).map((t) => t.readyState), // latest stream only
+  allEnded: window.__gum.streams.every((s) => s.getTracks().every((t) => t.readyState === 'ended')),
   srcObject: document.querySelector(q.video).srcObject === null ? null : 'set',
   indicatorHidden: document.querySelector(q.indicator).hidden, title: document.title,
 }), sel);
@@ -30,8 +31,7 @@ module.exports = {
         await sleep(300);
         const off = await snapshot(page);
         out[how] = off;
-        const last = off.tracks.slice(-live.tracks.length);
-        if (!(last.length && last.every((s) => s === 'ended'))) bad.push(`${how}: tracks not ended: ` + JSON.stringify(off.tracks));
+        if (!(off.tracks.length && off.tracks.every((s) => s === 'ended'))) bad.push(`${how}: tracks not ended: ` + JSON.stringify(off.tracks));
         if (off.srcObject !== null) bad.push(`${how}: video.srcObject not null`);
         if (!off.indicatorHidden || off.title.startsWith('●')) bad.push(`${how}: indicator/title still on`);
       }

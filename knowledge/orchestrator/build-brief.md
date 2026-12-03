@@ -27,7 +27,8 @@ A polished, responsive, static web app in `public/` that runs entirely in the br
 - `initMats(width, height)`: allocate long-lived Mats for this processing size (call again after size change; frees old ones first).
 - `processFrame(imageData, settings) → { boxes:[{x,y,w,h}], ratio, warmup }`: boxes in processing pixels, largest first, max 20. `warmup:true` while the background is being seeded (first frame; for MOG2 the first ~15 frames).
 - `freeMats()`: delete everything (idempotent).
-- `pipelineStats() → { liveMats }`: number of Mats/objects the pipeline currently holds (long-lived ones; per-frame ones must be 0 after each frame).
+- `pipelineStats() → { liveMats, frameMats }`: long-lived objects held (13 while running) and per-frame objects alive (0 between frames).
+- `processFrame` before `initMats` (or after `freeMats`) initialises itself for the frame size (decision 2026-12-03); the worker only sends frames between `start` and `stop`.
 - `settings` = `{ method:'diff'|'mog2', threshold:5..100, minAreaRatio:0.0005..0.1, blurSize: odd 3..31, alpha:0.01..1, dilateIterations:0..5, roi: null | {x,y,w,h} (normalized 0..1 of the frame) }`.
 - **ROI (Focus Zone):** when `roi` is set, motion outside it is ignored (mask zeroed outside), `ratio` and `minAreaRatio` are relative to the ROI area, boxes stay in full-frame processing pixels.
 - Changing `method` or frame size resets the background model.

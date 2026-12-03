@@ -33,7 +33,8 @@ const PIPELINE_API = ['initMats', 'processFrame', 'freeMats', 'pipelineStats']; 
 
 let phase = 'loading';   // 'loading' → 'ready' | 'fatal'
 let fatalMessage = '';
-let started = false;     // true between a successful `start` and `stop`
+let started = false;     // true between `start` and `stop`
+let runtimeDead = false; // set by Module.onAbort: every later OpenCV call would fail
 let procW = 0;
 let procH = 0;
 
@@ -75,8 +76,11 @@ function describeError(err) {
 /** True when the Wasm runtime itself died (abort / out of memory / trap). After that every
  *  OpenCV call fails, so the main thread should replace the worker instead of retrying. */
 function isRuntimeDead(err, text) {
+  if (runtimeDead) return true;
   if (typeof WebAssembly !== 'undefined' && err instanceof WebAssembly.RuntimeError) return true;
-  return /Aborted\(|\bOOM\b|out of memory|Cannot enlarge memory/i.test(text);
+  // `abort(...)` / `Aborted(...)` are Emscripten's abort texts; '(-4:Insufficient memory)' and
+  // OutOfMemoryError are OpenCV's failed allocations. Ordinary pipeline errors do not match.
+  return /\babort(ed)?\(|\bOOM\b|out of memory|Insufficient memory|OutOfMemoryError|Cannot enlarge memory/i.test(text);
 }
 
 function heapMB() {
@@ -120,7 +124,13 @@ self.addEventListener('unhandledrejection', (e) => {
 // (knowledge/wasm-worker-expert/docs/01-loading-opencv-js.md, "Pitfall").
 var Module = {
   onRuntimeInitialized: onRuntimeReady,
-  onAbort(what) { fail('init', 'OpenCV runtime aborted: ' + what); }, // only acts while loading
+  // Emscripten calls onAbort and then THROWS a RuntimeError. While loading that is fatal (the
+  // engine never started). After `ready` the throw reaches the try/catch of the message being
+  // handled and is answered with code 'aborted', so detector.js replaces the worker.
+  onAbort(what) {
+    runtimeDead = true;
+    if (phase === 'loading') fail('init', 'OpenCV runtime aborted: ' + what);
+  },
 };
 
 // The handler is installed BEFORE the (slow, synchronous) importScripts so that messages queued
@@ -175,22 +185,26 @@ function onRuntimeReady() {
   }
 }
 
+/** Processing sizes the pipeline accepts (cv-pipeline.js: 16..4096 px per side). */
 function validDimension(n) {
-  return Number.isInteger(n) && n > 0 && n <= 4096;
+  return Number.isInteger(n) && n >= 16 && n <= 4096;
 }
 
 function handleStart(msg) {
   if (!validDimension(msg.width) || !validDimension(msg.height)) {
-    replyError('start: width and height must be integers from 1 to 4096', 'bad-start');
+    replyError('start: width and height must be integers from 16 to 4096', 'bad-start');
     return;
   }
+  // `started` stays true even if initMats throws: the main thread already considers detection
+  // running, so the next frame retries initMats (procW/procH = 0 never match a frame) and is
+  // answered with a result or with the real error, instead of 'not-started' forever.
+  started = true;
+  procW = procH = 0;
   try {
     initMats(msg.width, msg.height); // frees any previous Mats first (Contract A)
     procW = msg.width;
     procH = msg.height;
-    started = true;
   } catch (err) {
-    started = false;
     const text = describeError(err);
     replyError('start failed: ' + text, isRuntimeDead(err, text) ? 'aborted' : 'start-failed');
   }
