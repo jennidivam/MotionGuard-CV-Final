@@ -21,7 +21,7 @@ MotionGuard is a static page. It uses the camera, runs an OpenCV.js Wasm worker,
 - **Every test must be able to fail.** Before you trust a new test, run it once against a deliberately broken copy (a mutation check). Each example in this folder records its mutation result.
 - **Fake inputs are a known substitute.** The Chromium fake camera produces a synthetic pattern (Sourced: `media_switches.cc`, see [02](02-playwright-fake-media.md)). It proves the lifecycle, not image quality. Detection accuracy needs a `.y4m` clip, and you should also do a short manual run with a real webcam. Record which one you used.
 - **One browser first, others noted.** Chromium is the automated target. Firefox and Safari are manual checks; record them as such, or as "Not run".
-- **Secure context.** Serve over `http://127.0.0.1` / `localhost` or HTTPS, never `file://`. `getUserMedia` requires a secure context (Sourced: MDN getUserMedia).
+- **Secure context.** `getUserMedia` requires a secure context (Sourced: MDN getUserMedia). Serve over HTTPS or `http://localhost` / `127.0.0.1`; `127.0.0.1` worked in the examples here (Tested 2026-12-03). Do not use `file://` (project convention: workers are not served normally from it) or a LAN IP over plain http (not secure per MDN Secure contexts).
 
 ## 3. Release gate (summary)
 
@@ -35,6 +35,7 @@ Anything not run is listed as **Not run: reason** in `../test-results.md`; see [
 
 ## Sources
 - https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
+- https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts
 - https://raw.githubusercontent.com/chromium/chromium/main/media/base/media_switches.cc
 - https://playwright.dev/docs/api/class-browsercontext
 - https://developer.chrome.com/docs/devtools/memory-problems

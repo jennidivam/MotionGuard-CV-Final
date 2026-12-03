@@ -37,7 +37,7 @@ await context.grantPermissions(['camera'], { origin: 'http://127.0.0.1:8080' });
 
 - Using the Playwright **library** (`require('playwright')`) rather than `@playwright/test` keeps the tests dependency-free in cloud sessions, where it is preinstalled. *Design choice.*
 - The launch flags are Chromium-only. Firefox has its own prefs (`media.navigator.streams.fake`) — *Verify* before using them.
-- Don't use `file://`. Serve the page over HTTP on `127.0.0.1`, which is a secure context.
+- Serve the page over HTTP on `127.0.0.1` (worked in every example here), not `file://` (project convention).
 
 ## Sources
 - https://raw.githubusercontent.com/chromium/chromium/main/media/base/media_switches.cc
