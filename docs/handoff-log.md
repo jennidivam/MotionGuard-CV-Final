@@ -1,0 +1,10 @@
+# Handoff log: building MotionGuard
+
+How the MotionGuard app was built by the agent team in [`CLAUDE.md`](../CLAUDE.md), coordinated by the orchestrator (Juno). Every task went orchestrator → specialist (TASK brief) → orchestrator (HANDOFF) → next specialist. Specialists never handed work to each other directly. Models and personalities: [`agent-brains.md`](agent-brains.md). Contracts used by every agent: [`knowledge/orchestrator/build-brief.md`](../knowledge/orchestrator/build-brief.md). Task status: [`knowledge/orchestrator/task-board.md`](../knowledge/orchestrator/task-board.md).
+
+## Wave 0: planning (orchestrator)
+- **T-100 · Juno (orchestrator):** wrote the build brief with five interface contracts (A pipeline, B worker protocol v1.1, C IndexedDB API, D webcam/demo API, E copy) and the file-ownership table, so six specialists could work in parallel without touching each other's files. Decision: headers live only in `netlify.toml`; OpenCV waits via `onRuntimeInitialized` (never `await cv`); CSP includes `'unsafe-eval'` (verified requirement of opencv.js 4.13.0).
+
+## Wave 1: modules in parallel
+| Task | Agent | Model | Delivered | Evidence (from HANDOFF) | Handed to |
+|---|---|---|---|---|---|
