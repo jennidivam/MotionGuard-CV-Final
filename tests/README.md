@@ -19,6 +19,8 @@ Env: `SOAK_SECONDS` (default and minimum 60), `PORT` (8261-8269 only; the server
 
 ```
 tests/run-all.js            starts the server, runs specs, prints PASS/FAIL/PENDING table, exit code
+tests/mutations.js         mutation check: breaks one thing in a temp copy of public/ (MG_ROOT) and expects the matching spec to FAIL
+                            (node tests/mutations.js [M1 M5 ...]); never touches public/
 tests/lib/server.js         start/stop serve-local.py on 8261-8269
 tests/lib/browser.js        fake-camera Chromium, session recorder (requests, console errors, page errors, CSP violations,
                             getUserMedia spy), fixture mounting
