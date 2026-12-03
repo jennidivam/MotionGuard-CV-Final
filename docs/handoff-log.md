@@ -8,3 +8,4 @@ How the MotionGuard app was built by the agent team in [`CLAUDE.md`](../CLAUDE.m
 ## Wave 1: modules in parallel
 | Task | Agent | Model | Delivered | Evidence (from HANDOFF) | Handed to |
 |---|---|---|---|---|---|
+| T-101 | ux-accessibility-designer (Axel) | sonnet | `public/js/copy.js` (COPY: 18 top-level groups, `cameraError`, `storageError`, `fmt`), `knowledge/ux-accessibility-designer/flows.md` (states, status vs alert, focus rules) | Node import check: 18 keys, all 10 camera codes and 6 storage codes have messages, fallbacks work. No browser test. Verify: 3 doc URLs from memory, Firefox/Safari re-enable steps | Uma (keys, flows §2/4/5, `aria-disabled` Start), Quinn (no inline strings) |
