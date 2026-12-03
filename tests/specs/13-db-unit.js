@@ -47,16 +47,23 @@ module.exports = {
       ok('snapshot count = events with a snapshot (3)', s1.raw.snapshots === 3, JSON.stringify(s1.raw));
       ok('getSnapshotURL gives a decodable JPEG; null when none', s1.url && Array.isArray(s1.loaded) && s1.loaded[0] === 64 && s1.noUrl === null, JSON.stringify([s1.loaded, s1.noUrl]));
 
-      // atomicity: uncloneable snapshot value => DataCloneError and NOTHING written
+      // atomicity: a REAL Blob whose wrapper object is uncloneable (width is a function) passes the Blob check, the event add
+      // succeeds, then the snapshot put throws DataCloneError -> both writes must roll back. (A Blob itself always clones.)
       const atom = await ev(async () => {
-        const c = await DBM.openDB(); const before = await QAdb.raw();
-        const e1 = await DBM.saveEvent(c, QAdb.meta(9000), { blob: () => 1, width: 1, height: 1 }).then(() => null, (e) => ({ code: e.code, isDbError: e instanceof DBM.DbError }));
+        const c = await DBM.openDB(); const before = await QAdb.raw(); const good = await QAdb.jpeg(8, 8);
+        const e1 = await DBM.saveEvent(c, QAdb.meta(9000), { blob: good.blob, width: () => 1, height: 1 }).then(() => null, (e) => ({ code: e.code, isDbError: e instanceof DBM.DbError }));
         const e2 = await DBM.saveEvent(c, { ...QAdb.meta(9100), fn: () => 1 }, null).then(() => null, (e) => ({ code: e.code }));
+        const e3 = await DBM.saveEvent(c, QAdb.meta(9200), { blob: 'not a blob', width: 1, height: 1 }).then(() => null, (e) => ({ code: e.code, isDbError: e instanceof DBM.DbError }));
+        const e4 = await DBM.saveEvent(c, { endedAt: 1 }, null).then(() => null, (e) => ({ code: e.code }));
+        const e5 = await DBM.saveEvent(c, { ...QAdb.meta(NaN) }, null).then(() => null, (e) => ({ code: e.code }));
         const after = await QAdb.raw();
-        return { e1, e2, before: [before.events, before.snapshots], after: [after.events, after.snapshots] };
+        return { e1, e2, e3, e4, e5, before: [before.events, before.snapshots], after: [after.events, after.snapshots] };
       });
-      ok('uncloneable snapshot -> DbError code DataCloneError, event rolled back', atom.e1 && atom.e1.code === 'DataCloneError' && atom.e1.isDbError && atom.before.join() === atom.after.join(), JSON.stringify(atom));
-      ok('uncloneable event -> DataCloneError, nothing written', atom.e2 && atom.e2.code === 'DataCloneError');
+      ok('snapshot put fails after the event add (DataCloneError): DbError, both writes rolled back', atom.e1 && atom.e1.code === 'DataCloneError' && atom.e1.isDbError, JSON.stringify(atom));
+      ok('uncloneable event -> DataCloneError', atom.e2 && atom.e2.code === 'DataCloneError');
+      ok('non-Blob snapshot.blob -> DbError DataError', atom.e3 && atom.e3.code === 'DataError' && atom.e3.isDbError, JSON.stringify(atom.e3));
+      ok('missing / non-finite startedAt -> DataError', atom.e4?.code === 'DataError' && atom.e5?.code === 'DataError', JSON.stringify([atom.e4, atom.e5]));
+      ok('none of the five failed saves stored anything (events and snapshots unchanged)', atom.before.join() === atom.after.join(), JSON.stringify(atom));
 
       // delete / prune
       const del = await ev(async () => {
@@ -86,12 +93,17 @@ module.exports = {
       });
       ok('settings: replace, falsy/null values kept, fallback only when never saved', st.all.a === true && st.all.b === null && st.all.c === 0 && st.fb === 'dflt' && st.nullKept === null && st.zeroKept === 0 && st.all.roi.h === 0.4, JSON.stringify(st));
 
-      // ---- probes (edge cases from the review, observed not asserted)
-      probes.noStartedAt = await ev(async () => { const c = await DBM.openDB(); const before = await DBM.countEvents(c); await DBM.saveEvent(c, { endedAt: 1, peakRatio: 0.1 }, null); return { countDelta: (await DBM.countEvents(c)) - before, listed: (await DBM.listEvents(c)).length, prunedByAge: await DBM.pruneOlderThan(c, 1), countAfter: await DBM.countEvents(c) }; });
-      await ev(async () => { await DBM.deleteEverything(await DBM.openDB()); });
-      probes.sameMillisecondPaging = await ev(async () => { const c = await DBM.openDB(); for (let i = 0; i < 3; i++) await DBM.saveEvent(c, QAdb.meta(5000), null);
-        const p1 = await DBM.listEvents(c, { limit: 2 }); const p2 = await DBM.listEvents(c, { limit: 2, before: p1[p1.length - 1].startedAt }); return { total: await DBM.countEvents(c), page1: p1.length, page2: p2.length }; });
-      probes.nonBlobSnapshot = await ev(async () => { const c = await DBM.openDB(); const id = await DBM.saveEvent(c, QAdb.meta(7000), { blob: 'not a blob', width: 1, height: 1 }); const e = await DBM.getEvent(c, id); return { hasSnapshot: e.hasSnapshot, url: await DBM.getSnapshotURL(c, id).catch((x) => 'threw ' + x.name) }; });
+      // same-millisecond paging with beforeId: 3 events with one startedAt, page size 2, all returned once
+      const same = await ev(async () => { await DBM.deleteEverything(await DBM.openDB()); const c = await DBM.openDB(); const ids = []; for (let i = 0; i < 3; i++) ids.push(await DBM.saveEvent(c, QAdb.meta(5000), null));
+        ids.push(await DBM.saveEvent(c, QAdb.meta(4000), null)); ids.push(await DBM.saveEvent(c, QAdb.meta(6000), null));
+        const seen = []; let before = Infinity, beforeId; const pages = [];
+        for (let i = 0; i < 6; i++) { const p = await DBM.listEvents(c, { limit: 2, before, beforeId }); if (!p.length) break; pages.push(p.map((e) => e.id)); seen.push(...p.map((e) => e.id)); const l = p[p.length - 1]; before = l.startedAt; beforeId = l.id; }
+        const legacy = await DBM.listEvents(c, { limit: 2, before: 5000 });
+        return { ids, pages, seen, legacy: legacy.map((e) => e.id) }; });
+      ok('paging with beforeId: all 5 events once, order startedAt desc then id desc', same.seen.length === 5 && new Set(same.seen).size === 5 && same.seen.join() === '5,3,2,1,4', JSON.stringify(same));
+      ok('without beforeId behaviour unchanged (same-ms events skipped, strictly older only)', same.legacy.join() === '4', JSON.stringify(same.legacy));
+      const orph = await ev(async () => { const c = await DBM.openDB(); const id = await DBM.saveEvent(c, QAdb.meta(7000), await QAdb.jpeg(8, 8)); await DBM.deleteEverything(c); return id; });
+      ok('getSnapshotURL returns null for a missing record', (await ev(async () => (await DBM.getSnapshotURL(await DBM.openDB(), 999)) === null)) === true);
       await ev(async () => { await DBM.deleteEverything(await DBM.openDB()); });
 
       // deleteEverything resolves, database really gone then fresh DB recreated by openDB()
@@ -110,6 +122,20 @@ module.exports = {
       await page2.evaluate(() => window.held.close());
       await until(() => ev(() => window.delState), { timeout: 5000, what: 'delete resolves after other tab closes' }).catch(() => {});
       ok('...and resolves once the other connection closes', (await ev(() => window.delState)) === 'resolved');
+
+      // finding 4: a pending open (queued behind another tab's blocked delete) must not stall deleteEverything()
+      await page2.evaluate(() => { window.held = null; return new Promise((res) => { const r = indexedDB.open('motionguard'); r.onsuccess = () => { window.held = r.result; window.held.onversionchange = () => {}; res(); }; }); });
+      await page2.evaluate(() => { window.rawDel = indexedDB.deleteDatabase('motionguard'); });   // pending: blocked by page2's own held connection
+      await page.reload(); await page.waitForFunction(() => window.DBM);
+      await ev(() => { window.blk = []; DBM.onBlocked((i) => window.blk.push(i.phase)); window.openRes = 'pending'; DBM.openDB().then(() => { window.openRes = 'opened'; }, (e) => { window.openRes = e.code; }); window.delRes = 'pending'; DBM.deleteEverything().then(() => { window.delRes = 'resolved'; }, (e) => { window.delRes = 'rejected ' + e.code; }); });
+      await sleep(1500);
+      const pend = await ev(() => ({ blk: window.blk, open: window.openRes, del: window.delRes }));
+      await page2.evaluate(() => window.held.close());
+      await until(() => ev(() => window.delRes !== 'pending'), { timeout: 8000, what: 'deleteEverything settles after blocker closes' }).catch(() => {});
+      const fin = await ev(async () => ({ open: window.openRes, del: window.delRes, blk: window.blk, gone: !(await QAdb.exists()) }));
+      probes.pendingOpenThenDelete = { whileBlocked: pend, afterClose: fin };
+      ok('pending open + deleteEverything: delete resolves once the blocker closes, the stale open is rejected AbortError (not left holding a connection), DB gone', fin.del === 'resolved' && fin.open === 'AbortError' && fin.gone, JSON.stringify(probes.pendingOpenThenDelete));
+      await ev(async () => { await DBM.openDB().then((c) => c.close(), () => {}); await DBM.deleteEverything().catch(() => {}); });
 
       // versionchange from another tab (upgrade to v2) -> this tab closes, callback fires, later use gives InvalidStateError, reopen gives VersionError
       await ev(async () => { await DBM.openDB(); window.vc = []; DBM.onVersionChange((i) => window.vc.push(i)); });
