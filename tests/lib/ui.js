@@ -5,20 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT } = require('./server');
 
-const sel = {
-  start: '[data-testid="start-camera"], #start-camera, #btn-start',
-  stop: '[data-testid="stop-camera"], #stop-camera, #btn-stop',
-  demo: '[data-testid="start-demo"], #start-demo, #btn-demo',
-  status: '#status',
-  video: 'video',
-  overlay: '[data-testid="overlay"], canvas#overlay, canvas.overlay',
-  sensitivity: '[data-testid="sensitivity"], #sensitivity',
-  eventCount: '[data-testid="event-count"], #event-count',
-  timelineItem: '[data-testid="timeline-item"], #timeline li, .timeline-item',
-  resetData: '[data-testid="reset-data"], #reset-data, #btn-reset',
-  resetConfirm: '[data-testid="reset-confirm"], #reset-confirm, dialog button[value="confirm"]',
-  motionState: '[data-testid="motion-state"], #motion-state',
-  stats: '[data-testid="stats"], #stats',
+const sel = {           // verified against public/index.html + public/js/ui-*.js (Uma), 2026-12-03
+  start: '#btn-start', stop: '#btn-stop', demo: '#btn-demo',
+  status: '#status', video: '#video', overlay: '#overlay',
+  sensitivity: '#set-sensitivity', cooldown: '#set-cooldownSec', method: '#set-method',
+  countSaved: '#count-saved', countSession: '#count-session',
+  motion: '#motion', motionState: '#motion-state',
+  eventItem: '#event-list li.event', timelineEmpty: '#timeline-empty',
+  reset: '#btn-reset', confirmOk: '#dlg-confirm-ok',
+  indicator: '#cam-indicator', perfMats: '#perf-mats', perfHeap: '#perf-heap', perfFps: '#perf-fps',
+  bannerAlert: '#banner-alert', error: '#error',
 };
 
 function uiExists() {
