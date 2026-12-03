@@ -8,3 +8,7 @@
 | 2026-12-03 | working tree | spec 11b side note: 6x6 square at +150 gray, `minAreaRatio` 0.005 (0.5 %), frame 160x120 | same | produced a 16x16 box (ratio 1.08 %): the area filter runs after blur + OPEN + 2x DILATE, so objects smaller than `minAreaRatio` still pass; a 24x24 square is dropped only at `minAreaRatio` 0.1 | Observed (info for Iris) |
 | 2026-12-03 | working tree | spec 05 observation: demo scene, sensitivity 10 (threshold 95) | same | 0 boxes in 165 frames (22 s engine run) and 0 `detected` samples in the UI run; sensitivity 80: 113/165 frames with boxes | Observed (info for Uma/Axel: the low end of the slider detects nothing on the demo scene) |
 | 2026-12-03 | working tree | **Not run** | - | real webcam, Firefox, Safari, mobile viewport, screen reader, blocked *upgrade* (db.js is v1 only), v1 to v2 migration, 10-minute / 20-cycle soak (suite soak is 65 s), live Netlify URL checklist (docs/05 section 7), worker-restart watchdog (hung worker), denied/no-camera/busy-camera error paths | Not run |
+
+## 2026-12-03 · 10-minute soak (run by orchestrator, T-302 follow-up)
+`SOAK_SECONDS=600 node tests/specs/11-mat-soak.js` (headless Chromium, demo scene through the real worker, real netlify.toml headers via serve-local.py).
+Result: **PASS**. 605 s, 4589 frames processed, 303 stats samples; `liveMats` 13 and `heapMB` 128 at every sample from t=2 s to t=606 s; 0 console/page errors.
