@@ -32,6 +32,7 @@ let snapshotPromise = null;
 let statsTimer = 0;
 let tickTimer = 0;
 let storageUnavailable = false;
+let seenReal = false;          // first non-warmup result of this session seen
 
 const recorder = createEventRecorder();
 const overlay = createOverlay({
@@ -139,7 +140,9 @@ function handleResult(res) {
     t: Date.now(), boxes: res.boxes, ratio: res.ratio, warmup: res.warmup, frameSize: session.proc,
   });
   if (action) handleAction(action);
-  ui.setMotion(res.warmup ? 'warmup' : (res.boxes.length || recorder.active) ? 'detected' : 'watching');
+  if (!res.warmup) seenReal = true;
+  // warmup can also happen mid-run (lighting guard): only the very first one shows "learning"
+  ui.setMotion(res.warmup && !seenReal ? 'warmup' : res.warmup ? 'watching' : (res.boxes.length || recorder.active) ? 'detected' : 'watching');
 }
 
 function handleAction(action) {
@@ -212,6 +215,7 @@ async function startSession(kind) {
     const proc = { w: img.width, h: img.height };
     recorder.reset();
     recorder.setConfig(settings);
+    seenReal = false;
     sessionEvents = 0;
     $('count-session').textContent = '0';
     session = { kind, proc, cancelLoop: null };

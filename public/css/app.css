@@ -193,6 +193,7 @@ a:hover { text-decoration-thickness: 2px; }
 .setting-check label { display: flex; gap: .6rem; align-items: flex-start; min-height: 32px; }
 .setting-check input { width: 1.4rem; height: 1.4rem; margin-top: .1rem; accent-color: var(--accent); flex: none; }
 .setting .hint { margin: .1rem 0 0; }
+.setting.is-disabled label, .setting.is-disabled output { opacity: .6; }
 
 /* timeline */
 .event-list { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .6rem; }

@@ -65,6 +65,7 @@ function help(id, text) { const p = document.createElement('p'); p.id = id; p.cl
 export function createSettingsPanel(container, settings, onChange) {
   const controls = {};
   const outs = {};
+  let sensitivityWrap = null;
   const fmt = (k, v) => `${k === 'minAreaPct' ? Number(v).toFixed(1) : v}${RANGES[k][3]}`;
 
   for (const key of Object.keys(RANGES)) {
@@ -91,6 +92,14 @@ export function createSettingsPanel(container, settings, onChange) {
     input.addEventListener('change', () => onChange(key, Number(input.value), true));
     head.append(label, out);
     wrap.append(head, input, help(`help-${key}`, copy.help));
+    if (key === 'sensitivity') {
+      // MOG2 ignores sensitivity: show why, using COPY.settings.method.help until Axel adds a dedicated string.
+      const note = help('note-sensitivity-mog2', COPY.settings.method.help);
+      note.hidden = true;
+      note.classList.add('hint-strong');
+      wrap.append(note);
+      sensitivityWrap = wrap;
+    }
     container.append(wrap);
     controls[key] = input;
     outs[key] = out;
@@ -111,7 +120,7 @@ export function createSettingsPanel(container, settings, onChange) {
       o.value = v; o.textContent = copy[v];
       sel.append(o);
     }
-    sel.addEventListener('change', () => onChange('method', sel.value, true));
+    sel.addEventListener('change', () => { syncMethod(sel.value); onChange('method', sel.value, true); });
     wrap.append(label, sel, help('help-method', copy.help));
     container.append(wrap);
     controls.method = sel;
@@ -134,12 +143,23 @@ export function createSettingsPanel(container, settings, onChange) {
     controls[key] = cb;
   }
 
+  function syncMethod(method) {
+    const off = method === 'mog2';
+    const input = controls.sensitivity;
+    input.disabled = off;
+    input.setAttribute('aria-disabled', String(off));
+    input.setAttribute('aria-describedby', off ? 'help-sensitivity note-sensitivity-mog2' : 'help-sensitivity');
+    sensitivityWrap.querySelector('#note-sensitivity-mog2').hidden = !off;
+    sensitivityWrap.classList.toggle('is-disabled', off);
+  }
+
   function update(s) {
     for (const key of Object.keys(RANGES)) {
       controls[key].value = s[key];
       outs[key].textContent = fmt(key, s[key]);
     }
     controls.method.value = s.method;
+    syncMethod(s.method);
     controls.saveSnapshots.checked = s.saveSnapshots;
     controls.stopWhenHidden.checked = s.stopWhenHidden;
   }
