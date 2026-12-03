@@ -24,6 +24,7 @@ const MUTATIONS = [
   { id: 'M11', spec: '10', what: 'main thread blocked 150 ms per frame', file: 'js/app.js', re: /function tickFrame\(\) \{/, to: 'function tickFrame() { const t0 = performance.now(); while (performance.now() - t0 < 150) { }' },
   { id: 'M12', spec: '07', what: 'timeline is not restored at startup', file: 'js/app.js', re: /      await timeline\.load\(\);\n    \} catch/, to: '    } catch' },
   { id: 'M13', spec: '04', what: 'overlay never draws boxes', file: 'js/app.js', re: /overlay\.setBoxes\(res\.boxes, session\.proc\);/, to: '' },
+  { id: 'M15', spec: '02', what: 'worker reports another OpenCV version', file: 'js/cv-worker.js', re: /build: 'OpenCV\.js ' \+ \(version \|\| 'unknown version'\),\n\s*version,/, to: "build: 'OpenCV.js 4.12.0', version: '4.12.0'," },
   { id: 'M14', spec: '11', what: 'worker leaks a Mat every frame (liveMats grows)', file: 'js/cv-pipeline.js', re: /L\.src\.data\.set\(imageData\.data\);/, to: 'L.src.data.set(imageData.data); (root.__leak = root.__leak || []).push(new cv.Mat(8, 8, cv.CV_8UC1)); L["leak" + root.__leak.length] = root.__leak[root.__leak.length - 1];' },
 ];
 

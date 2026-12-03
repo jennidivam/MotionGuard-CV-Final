@@ -37,6 +37,8 @@ Putting the version in the folder name lets the OpenCV files be cached "forever"
   ```
   So by default **browsers revalidate on every load**. That is always correct, but costs a round trip per file. A long `max-age` is safe only for files whose URL changes when content changes (our versioned `vendor/opencv-4.13.0/`).
 
+> **Source of truth:** the repository's [`netlify.toml`](../netlify.toml). The snippets in this note are kept in sync with it (2026-12-03); if they differ, `netlify.toml` wins.
+
 ## 3. `netlify.toml` for MotionGuard
 
 ```toml
@@ -55,7 +57,7 @@ Putting the version in the folder name lets the OpenCV files be cached "forever"
     X-Frame-Options = "DENY"
     # connect-src 'self' means the page cannot send data to any other server.
     # 'wasm-unsafe-eval' allows compiling WebAssembly; 'unsafe-eval' is REQUIRED by opencv.js 4.13.0 (Embind uses new Function).
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 
 # --- OpenCV: versioned path → cache for a year ----------------------------------
 [[headers]]

@@ -135,6 +135,6 @@ The orchestrator (Juno) is the **only** agent that delegates. It:
 
 ## Conventions
 
-- Local run: `cd public && python3 -m http.server 8080`, then open `http://localhost:8080` (a secure context, so the camera works). Never use `file://`.
+- Local run: `python3 scripts/serve-local.py 8080`, then open `http://localhost:8080`. It applies the `netlify.toml` headers, so the real CSP is tested; localhost is a secure context, so the camera works. Never use `file://`.
 - Commit messages: imperative mood, say which agent/task produced the change (e.g. `T-012 indexeddb-expert: add v2 migration`).
 - Project-wide research goes into `docs/`; agent-specific reference notes and examples go into `knowledge/<agent-name>/`. Always with a source link, and examples only marked Passed after they were run.
