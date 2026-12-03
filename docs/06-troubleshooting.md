@@ -68,7 +68,7 @@ From the [Application panel overview](https://developer.chrome.com/docs/devtools
 | `VersionError` | Deployed code has a lower version than the user's DB | Never decrease the version |
 | `TransactionInactiveError` | `await` on non-IDB work inside a transaction | Create Blob first, then open transaction ([04](04-indexeddb-storage.md)) |
 | Event saved but snapshot missing | Separate transactions, second one failed | Write both stores in **one** transaction |
-| `QuotaExceededError` | Disk/quota full | Prune, lower JPEG quality, retention setting. Test with simulated quota |
+| `QuotaExceededError` | Disk/quota full | Prune, lower JPEG quality, delete old events (no retention setting in v1). Test with simulated quota |
 | Library empty on another URL | IndexedDB is **per origin** | Expected: Deploy Preview URLs have separate data |
 | Data vanishes after closing window | Incognito/private mode, or eviction | Explain in UI. Offer `navigator.storage.persist()` |
 | Thumbnails leak memory | `URL.createObjectURL` never revoked | `URL.revokeObjectURL` when removing the `<img>` |

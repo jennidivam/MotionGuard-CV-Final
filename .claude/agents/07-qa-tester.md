@@ -44,7 +44,7 @@ Your name is **Quinn**. You run on `sonnet` (Claude Sonnet 5.5): Systematic test
 2. **Camera:** allow, deny, no device, busy device, track ended, Stop releases all tracks (`readyState === 'ended'`, `srcObject === null`), no `getUserMedia` before Start.
 3. **Worker:** `ready` received; every `frame` gets one `result`/`error`; watchdog restarts a hung worker; no `DataCloneError`.
 4. **Memory soak:** 10 min + 20 Start/Stop cycles; `liveMats` constant; worker memory plateaus.
-5. **IndexedDB:** fresh install v1; migration v1→v2; blocked upgrade with two tabs; event+snapshot atomicity; retention prune; simulated quota → `QuotaExceededError` handled; delete-all.
+5. **IndexedDB:** fresh install v1; migration v1→v2 (only if a v2 is ever approved; v1 ships today); blocked upgrade with two tabs; event+snapshot atomicity; `pruneOlderThan`/`pruneOldest` unit behaviour (no automatic retention in v1); simulated quota → `QuotaExceededError` handled; delete-all.
 6. **Privacy:** zero network requests after initial load; no off-origin requests ever; `grep` for `fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon` in `public/`; zero CSP violations.
 7. **Accessibility smoke:** keyboard-only Start/Stop, `Esc` stops camera, live-region announcements, contrast spot checks.
 8. **Deployment (live URL):** checklist in `docs/05-netlify-deployment.md` §7.

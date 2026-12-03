@@ -26,7 +26,7 @@ Sources: [IndexedDB API](https://developer.mozilla.org/en-US/docs/Web/API/Indexe
 |---|---|---|---|
 | `events` | `id` (autoIncrement) | `{ id, startedAt: number (ms epoch), endedAt, peakRatio, boxCount, boxes:[{x,y,w,h}], frameSize:{w,h}, settingsSnapshot, hasSnapshot, note }` | `by_startedAt` (`startedAt`) |
 | `snapshots` | `eventId` | `{ eventId, blob: Blob (image/jpeg), width, height, bytes }` | n/a |
-| `settings` | `key` | `{ key, value }`, e.g. `sensitivity`, `minArea`, `cooldownSec`, `retentionDays`, `saveSnapshots` | n/a |
+| `settings` | `key` | `{ key, value }`, e.g. `sensitivity`, `minArea`, `cooldownSec`, `saveSnapshots` (no `retentionDays` in v1) | n/a |
 
 **Design choice: separate `snapshots` store.** Listing 500 events then only reads small metadata records. JPEG Blobs (tens of KB each) are fetched only when a thumbnail scrolls into view or an event is opened.
 
@@ -37,7 +37,7 @@ Sources: [IndexedDB API](https://developer.mozilla.org/en-US/docs/Web/API/Indexe
 ```js
 // db.js
 const DB_NAME = 'motionguard';
-const DB_VERSION = 2;                         // bump when the schema changes
+const DB_VERSION = 2;                         // ILLUSTRATIVE v2 migration; shipped MotionGuard is DB_VERSION 1 with no by_peakRatio. Bump when the schema changes
 
 export function openDB() {
   return new Promise((resolve, reject) => {
@@ -56,7 +56,7 @@ export function openDB() {
           db.createObjectStore('settings', { keyPath: 'key' });
         }
         // falls through
-        case 1: {                              // v1 → v2: add an index on peakRatio
+        case 1: {                              // v1 → v2 (hypothetical, not implemented): add an index on peakRatio
           tx.objectStore('events').createIndex('by_peakRatio', 'peakRatio');
         }
       }
@@ -115,7 +115,7 @@ export async function saveEvent(db, meta, snapshotCanvas) {
   } catch (err) {
     if (err.name === 'QuotaExceededError') {
       await pruneOldest(db, 50);                  // free space, then let the user know
-      showBanner('Storage is full. Oldest events were removed. Consider lowering retention.');
+      showBanner('Storage is full. Oldest events were removed. Consider deleting old events or turning snapshots off.');
     }
     throw err;
   }
@@ -192,7 +192,7 @@ export function deleteEverything() {          // the "Delete all my data" button
 }
 ```
 
-Run `pruneOlderThan(db, settings.retentionDays)` at startup. Offer **Export** (download a JSON/ZIP created in the browser) before deleting if desired. That is still local-only.
+Optional, not in v1 (Design choice): a retention setting could run `pruneOlderThan(db, days)` at startup. v1 has no automatic retention; users delete per event, toggle snapshots, or Reset app data. Offer **Export** (download a JSON/ZIP created in the browser) before deleting if desired. That is still local-only.
 
 ## 7. Settings
 
@@ -235,7 +235,7 @@ async function requestPersistence() { return navigator.storage?.persist?.() ?? f
 |---|---|---|
 | `VersionError` | `open()` with a lower version than stored | Code is older than data. Ask the user to hard-reload |
 | `blocked` event | `open()` upgrade / `deleteDatabase()` | Banner: close other tabs |
-| `QuotaExceededError` | `add`/`put` → transaction abort | Prune oldest, inform user, offer lower quality/retention |
+| `QuotaExceededError` | `add`/`put` → transaction abort | Prune oldest, inform user, offer lower quality or deleting old events |
 | `ConstraintError` | `add` with an existing key | Use `put`, or check first |
 | `TransactionInactiveError` | Request after an `await` | Restructure: prepare data first, then one transaction |
 | `AbortError` / `close` | Storage cleared, browser shutdown | Reopen DB, inform user |

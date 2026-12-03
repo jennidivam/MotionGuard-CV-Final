@@ -5,7 +5,7 @@
 `index.html` (self-checking, ~90 lines):
 
 1. Creates `mg-ex01` at v1 (`events` with `by_startedAt`, `snapshots`, `settings`) and stores one event.
-2. Opens v2 while the v1 connection is still open. The v1 connection closes itself on `versionchange`, but 50 ms late, so `blocked` is visible. The v1→v2 step adds `by_peakRatio` and back-fills `peakRatio: 0` with a cursor on the versionchange transaction.
+2. (Generic sandbox, not the shipped schema: MotionGuard ships v1 with no `by_peakRatio`.) Opens v2 while the v1 connection is still open. The v1 connection closes itself on `versionchange`, but 50 ms late, so `blocked` is visible. The v1→v2 step adds `by_peakRatio` and back-fills `peakRatio: 0` with a cursor on the versionchange transaction.
 3. Opens a fresh database straight at v2, showing the fall-through runs every step.
 4. Deletes both test databases.
 

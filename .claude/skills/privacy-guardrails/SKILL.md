@@ -16,7 +16,7 @@ Source: `docs/07-privacy-responsible-design.md`, `docs/05-netlify-deployment.md`
 4. **Camera only after an explicit click on "Start Camera".** Never call `getUserMedia` on page load. `audio: false` always.
 5. **Visible camera state.** While the camera is on, show a colour + icon + text "Camera ON, detecting motion locally" indicator. Remove it on stop.
 6. **Stop means stop.** Stop calls `track.stop()` on every track, sets `video.srcObject = null`, tells the worker to free its Mats. Also stop on `pagehide` and on track `ended`.
-7. **User controls stored data.** Per-event delete, "Delete all data" (`indexedDB.deleteDatabase`), retention limit, snapshots can be switched off.
+7. **User controls stored data.** Per-event delete, "Delete all data" (`indexedDB.deleteDatabase`), snapshots can be switched off. A retention limit is optional and not in v1 (Design choice).
 8. **Honest scope.** MotionGuard detects pixel change. It does not recognise faces or people and is not a security or safety system. Never claim otherwise in UI or docs.
 9. **Enforced by headers.** CSP `connect-src 'self'` and `Permissions-Policy: camera=(self), microphone=(), geolocation=()` stay in `netlify.toml` (the only headers file; there is no `public/_headers`). Also keep `X-Frame-Options: DENY` next to CSP `frame-ancestors 'none'`, and `media-src 'self' blob: mediastream:` (camera and demo streams). Check locally with `python3 scripts/serve-local.py`, which applies the same headers.
 

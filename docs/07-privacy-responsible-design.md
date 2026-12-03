@@ -13,8 +13,8 @@ MotionGuard points a camera at a room. That is sensitive. The design goal: **the
 | **Easy Stop** | A large *Stop Camera* button, always visible while active, keyboard reachable, and `Esc` shortcut. Stops **every** track and clears `srcObject` | OS camera light turns off within ~1 s |
 | **Local processing only** | Frames go `<video>` → canvas → Web Worker → OpenCV.js (Wasm sandbox). There is no `fetch`/`XMLHttpRequest`/`WebSocket`/`sendBeacon` anywhere in the code | `grep -rE "fetch\(|XMLHttpRequest|WebSocket|sendBeacon" public/js` returns nothing (except same-origin script loading) |
 | **Network cannot leak data** | CSP `connect-src 'self'`, no third-party scripts, fonts, analytics or CDNs. OpenCV.js is self-hosted | DevTools → Network during a 5-min session: only same-origin static files at load, **zero requests afterwards** |
-| **Local storage, user-controlled** | Events and snapshots in IndexedDB on this device/origin. Per-event delete, "Delete all data" button (`indexedDB.deleteDatabase`), retention limit, snapshots can be turned off entirely (metadata-only mode) | DevTools → Application → IndexedDB shows exactly what is stored |
-| **Data minimisation** | Snapshots are downscaled JPEGs, only at event start (not continuous video). No recording. Default retention 7–30 days | Check `bytes` field in `snapshots` store |
+| **Local storage, user-controlled** | Events and snapshots in IndexedDB on this device/origin. Per-event delete, "Delete all data" button (`indexedDB.deleteDatabase`), snapshots toggle (retention limit is optional and not in v1), snapshots can be turned off entirely (metadata-only mode) | DevTools → Application → IndexedDB shows exactly what is stored |
+| **Data minimisation** | Snapshots are downscaled JPEGs, only at event start (not continuous video). No recording. No automatic retention in v1 (user deletes per event or resets app data) | Check `bytes` field in `snapshots` store |
 | **Honest scope** | UI says: "Detects pixel changes. Not face recognition, not person identification, not a security system." | Text present on page |
 | **Least privilege** | `Permissions-Policy: camera=(self), microphone=(), geolocation=()` | Response headers |
 
@@ -26,7 +26,7 @@ MotionGuard points a camera at a room. That is sensitive. The design goal: **the
 - [ ] Indicator uses **colour + icon + text** (not colour alone) for accessibility.
 - [ ] Stop button is a real `<button>`, focusable, at least 44×44 px, and visible without scrolling while the camera is on.
 - [ ] Camera stops automatically on `pagehide`. Optionally also when the tab is hidden (setting).
-- [ ] Snapshots toggle (default **on** for the demo, clearly labelled) and retention selector.
+- [ ] Snapshots toggle (default **on** for the demo, clearly labelled) (a retention selector is optional, not in v1).
 - [ ] "Delete all data" asks for confirmation and states it cannot be undone.
 - [ ] Shared/public computer warning: "Anyone using this browser profile can open the event library."
 - [ ] No camera use in hidden iframes. `X-Frame-Options: DENY` / `frame-ancestors 'none'`.
@@ -44,7 +44,7 @@ MotionGuard points a camera at a room. That is sensitive. The design goal: **the
 * **Consent of others:** people who walk into the camera's view have not consented. Advise users to point it only at spaces they control and to inform others (household members, roommates). Recording others may be regulated locally.
 * **Not for covert monitoring** of partners, employees or children. State this in the About section.
 * **False positives/negatives:** lighting changes, pets and screens cause false alarms. A still person may not be detected. Do not rely on it for safety.
-* **Local data is still data:** IndexedDB is not encrypted by the app. Anyone with access to the unlocked browser profile can view snapshots. The "Delete all" button and retention limit reduce exposure.
+* **Local data is still data:** IndexedDB is not encrypted by the app. Anyone with access to the unlocked browser profile can view snapshots. The "Delete all" button and per-event delete reduce exposure.
 
 ## 5. Privacy verification script for the demo
 

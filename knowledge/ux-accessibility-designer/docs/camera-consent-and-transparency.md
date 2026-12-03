@@ -17,7 +17,7 @@ The browser's own indicator is not enough for MotionGuard: it is small and brows
 2. **While on:** in-page indicator (colour + ● + text), `document.title` prefixed "● ", Stop button visible without scrolling, Esc stops.
 3. **After Stop:** indicator removed, status "Camera off", tracks stopped (browser indicator goes away; *Verify* per browser).
 4. **On denial:** no nagging or auto-retry; explain how to re-allow in site settings, and that the app still shows the saved library.
-5. **Stored data:** library says what is stored (time, motion boxes, optional snapshot), where (this browser only), for how long (retention), and offers Delete / Delete all.
+5. **Stored data:** library says what is stored (time, motion boxes, optional snapshot), where (this browser only), for how long and offers Delete / Delete all (no automatic retention in v1).
 6. **Honest scope:** "detects changes in the picture"; never "detects people", "security", "intruder".
 
 ## Sources

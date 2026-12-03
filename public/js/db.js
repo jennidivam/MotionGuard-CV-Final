@@ -77,6 +77,7 @@ export function onClose(fn) {
 // ---------------------------------------------------------------- connection
 
 let dbPromise = null;
+let openConn = null; // the live connection once an open succeeded (never a pending open)
 
 /** Versioned schema. Fall-through switch: a fresh install runs every case, an upgrade only the missing ones. */
 function upgrade(req, oldVersion) {
@@ -120,12 +121,20 @@ export function openDB() {
     req.onblocked = () => emit(blockedListeners, { phase: 'open' });
     req.onsuccess = () => {
       const db = req.result;
+      if (dbPromise !== p) { // deleteEverything() gave up on this open while it was pending: do not keep it
+        try { db.close(); } catch { /* already closed */ }
+        reject(new DbError('AbortError'));
+        return;
+      }
+      openConn = db;
       db.onversionchange = (ev) => {
         db.close();
+        if (openConn === db) openConn = null;
         if (dbPromise === p) dbPromise = null;
         emit(versionChangeListeners, { newVersion: ev.newVersion });
       };
       db.onclose = () => {
+        if (openConn === db) openConn = null;
         if (dbPromise === p) dbPromise = null;
         emit(closeListeners, {});
       };
@@ -177,6 +186,14 @@ function startTx(db, stores, mode) {
  */
 export function saveEvent(db, meta, snapshot) {
   return new Promise((resolve, reject) => {
+    if (!meta || !Number.isFinite(meta.startedAt)) { // would be invisible to listEvents/pruneOlderThan
+      reject(new DbError('DataError'));
+      return;
+    }
+    if (snapshot && !(snapshot.blob instanceof Blob)) {
+      reject(new DbError('DataError'));
+      return;
+    }
     let tx;
     try {
       tx = startTx(db, ['events', 'snapshots'], 'readwrite');
@@ -220,22 +237,26 @@ export function saveEvent(db, meta, snapshot) {
 /**
  * List events newest first (by `startedAt`, via the `by_startedAt` index).
  * Paging: pass the `startedAt` of the last event of the previous page as `before` (strictly older events
- * are returned; two events with an identical millisecond timestamp at a page border would be skipped,
- * which cannot happen because the recorder enforces a cooldown between event starts).
+ * are returned). To also not skip events that share that exact millisecond, additionally pass the last
+ * event's `id` as `beforeId`: events with `startedAt === before` are then returned only if `id < beforeId`
+ * (order is startedAt desc, id desc). Without `beforeId` the old behaviour applies (same-ms events skipped).
  * @param {IDBDatabase} db
- * @param {{limit?: number, before?: number}} [opts] `limit` default 50, `before` default Infinity (newest page)
+ * @param {{limit?: number, before?: number, beforeId?: number}} [opts] `limit` default 50, `before` default Infinity (newest page)
  * @returns {Promise<object[]>} event records
  */
-export async function listEvents(db, { limit = 50, before = Infinity } = {}) {
+export async function listEvents(db, { limit = 50, before = Infinity, beforeId } = {}) {
   const tx = startTx(db, 'events', 'readonly');
-  const range = before === Infinity || before == null ? null : IDBKeyRange.upperBound(before, true);
+  const unbounded = before === Infinity || before == null;
+  const withId = !unbounded && Number.isFinite(beforeId);
+  const range = unbounded ? null : IDBKeyRange.upperBound(before, !withId);
   const req = tx.objectStore('events').index('by_startedAt').openCursor(range, 'prev');
   const rows = [];
   return new Promise((resolve, reject) => {
     req.onsuccess = () => {
       const cursor = req.result;
       if (!cursor || rows.length >= limit) { resolve(rows); return; }
-      rows.push(cursor.value);
+      const v = cursor.value;
+      if (!(withId && v.startedAt === before && !(v.id < beforeId))) rows.push(v);
       cursor.continue();
     };
     req.onerror = () => reject(toDbError(req.error));
@@ -269,7 +290,7 @@ export async function getEvent(db, id) {
  */
 export async function getSnapshotURL(db, eventId) {
   const rec = await reqP(startTx(db, 'snapshots', 'readonly').objectStore('snapshots').get(eventId));
-  return rec && rec.blob ? URL.createObjectURL(rec.blob) : null;
+  return rec && rec.blob instanceof Blob ? URL.createObjectURL(rec.blob) : null;
 }
 
 /**
@@ -390,12 +411,13 @@ export async function getAllSettings(db) {
  * @returns {Promise<void>}
  */
 export async function deleteEverything(db) {
-  const cached = dbPromise;
+  // Never await a pending open (it may sit behind another tab's blocked upgrade). Close the live
+  // connection synchronously; a still-pending open sees dbPromise !== p when it succeeds and closes itself.
+  const live = openConn;
   dbPromise = null;
+  openConn = null;
   try { db?.close(); } catch { /* already closed */ }
-  if (cached) {
-    try { (await cached).close(); } catch { /* open failed or closed */ }
-  }
+  try { live?.close(); } catch { /* already closed */ }
   if (typeof indexedDB === 'undefined' || !indexedDB) throw new DbError('IndexedDBUnavailable');
   await new Promise((resolve, reject) => {
     let req;

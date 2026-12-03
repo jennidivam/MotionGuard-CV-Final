@@ -13,9 +13,11 @@ Owner: **indexeddb-expert (Ines)**. Schema changes are proposed in a HANDOFF and
 
 | Store | Key | Indexes |
 |---|---|---|
-| `events` | `id` (autoIncrement) | `by_startedAt` (`startedAt`). A v2 index (for example `by_peakRatio`) is only a commented example in `upgrade()` |
+| `events` | `id` (autoIncrement) | `by_startedAt` (`startedAt`) is the only index in v1. |
 | `snapshots` | `eventId` | n/a |
 | `settings` | `key` | n/a |
+
+A `by_peakRatio` index (on `peakRatio`) is a possible future v2 only: **not implemented**, nothing queries it, and `DB_VERSION` stays 1 until the orchestrator approves a schema change.
 
 Event: `{ id, startedAt, endedAt, peakRatio, boxCount, boxes:[{x,y,w,h}], startBoxes:[{x,y,w,h}], frameSize:{w,h}, settingsSnapshot, hasSnapshot, note }`. Times are `Date.now()` numbers.
 - `boxes` = union box(es) of the event (drawn dashed in review); `startBoxes` = boxes of the confirming start frame (drawn solid). Both are in processing pixels; `frameSize` is the processing size. `startBoxes` is added by `event-recorder.js`; db.js stores whatever `meta` carries.
@@ -25,21 +27,21 @@ Event: `{ id, startedAt, endedAt, peakRatio, boxCount, boxes:[{x,y,w,h}], startB
 
 ## Settings keys and defaults (defaults live in `ui-settings.js` `DEFAULTS`, not in db.js)
 
-`sensitivity` 80 (1..100), `minAreaPct` 0.5 (0.1..10), `cooldownSec` 10 (0..120), `triggerFrames` 3 (1..10), `method` `'diff'` (`'diff'|'mog2'`), `roi` `null` (normalized `{x,y,w,h}` or null), `saveSnapshots` true, `stopWhenHidden` true. `procWidth` 320 and `fpsCap` 12 are in `DEFAULTS` but are not user-editable or saved. There is **no** `retentionDays` setting in the app. Pipeline values (`threshold`, `blurSize`, `alpha`, `dilateIterations`, `minAreaRatio`) are derived by `toPipelineSettings()` and are **not** stored.
+`sensitivity` 80 (1..100), `minAreaPct` 0.5 (0.1..10), `cooldownSec` 10 (0..120), `triggerFrames` 3 (1..10), `method` `'diff'` (`'diff'|'mog2'`), `roi` `null` (normalized `{x,y,w,h}` or null), `saveSnapshots` true, `stopWhenHidden` true. `procWidth` 320 and `fpsCap` 12 are in `DEFAULTS` but are not user-editable or saved. There is **no** `retentionDays` setting and no automatic retention in v1 (orchestrator decision): users control data via per-event delete, the snapshot toggle and Reset app data. `pruneOlderThan` exists in db.js but the app does not call it on a schedule. Pipeline values (`threshold`, `blurSize`, `alpha`, `dilateIterations`, `minAreaRatio`) are derived by `toPipelineSettings()` and are **not** stored.
 Load pattern: `settings = sanitize({ ...DEFAULTS, ...await db.getAllSettings(conn) })`. `getAllSettings` returns only saved keys; a saved `false`/`null` is kept.
 
 ## `public/js/db.js` API (ES module; other agents call only these)
 
 - Hooks (register **before** `openDB()`, each returns an unsubscribe): `onBlocked(fn({phase:'open'|'delete'}))` (pending promise waits, is not rejected); `onVersionChange(fn({newVersion}))` (connection already closed → reload banner); `onClose(fn)` (unexpected close; next `openDB()` reopens).
 - `openDB()` (cached connection) → `IDBDatabase`.
-- `saveEvent(conn, meta, snapshot|null)` → new id. `snapshot` = `{blob,width,height}` (make the Blob first, e.g. `captureSnapshot`). Event + snapshot in **one** transaction; a failure on either rolls back both.
+- `saveEvent(conn, meta, snapshot|null)` → new id. `snapshot` = `{blob,width,height}` (make the Blob first, e.g. `captureSnapshot`). Event + snapshot in **one** transaction; a failure on either rolls back both. Rejects with `DbError` code `DataError` (before any write) if `meta.startedAt` is not a finite number or `snapshot.blob` is not a `Blob`.
 - `listEvents(conn, {limit=50, before=Infinity})` newest first (next page: `before = last.startedAt`), `countEvents(conn)`, `getEvent(conn, id)`.
 - `getSnapshotURL(conn, eventId)` → blob URL or `null` (caller revokes). `deleteEvent(conn, id)` (event + snapshot together).
 - `pruneOldest(conn, count)`, `pruneOlderThan(conn, days)` (`days` ≤ 0 or NaN = keep all).
 - `getSetting(conn, key, fallback)`, `setSetting(conn, key, value)`, `getAllSettings(conn)`.
 - `deleteEverything(conn)`: closes `conn` and the cached connection, then `indexedDB.deleteDatabase`. Resolves only once the database is really deleted; while another tab blocks it, `onBlocked({phase:'delete'})` fires and the promise keeps waiting. Afterwards discard `conn`, call `openDB()` (fresh empty database) and reload UI state (app.js resets to `DEFAULTS`).
 - `storageReport()` → `{usage, quota, persisted}` (null where unknown). `requestPersistence()` → boolean, only from a click.
-- `DbError extends Error`: `code` = DOMException name (`QuotaExceededError`, `DataCloneError`, `VersionError`, `InvalidStateError`, `AbortError`, `SecurityError`, `UnknownError`) or `IndexedDBUnavailable` (not a DOMException: run detection-only and show the banner); `cause` = original error. Map `code` to text with `storageError(err)` from `copy.js`.
+- `DbError extends Error`: `code` = DOMException name (`QuotaExceededError`, `DataCloneError`, `DataError`, `VersionError`, `InvalidStateError`, `AbortError`, `SecurityError`, `UnknownError`) or `IndexedDBUnavailable` (not a DOMException: run detection-only and show the banner); `cause` = original error. Map `code` to text with `storageError(err)` from `copy.js`.
 - `event-recorder.js` `saveEventWithRetry(db, conn, meta, snapshot)`: on `QuotaExceededError` prune oldest once, retry once, then surface storage-full.
 
 ## Rules

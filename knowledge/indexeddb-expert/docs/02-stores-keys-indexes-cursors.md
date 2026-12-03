@@ -28,7 +28,7 @@
 - `multiEntry: true` indexes each element of an array value (not allowed with an array `keyPath`, which throws).
 - Records missing the indexed property are still stored. They just don't appear in that index ([Using IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB)).
 
-MotionGuard (Design choice): `events.by_startedAt` (non-unique, `Date.now()` numbers) for the timeline. v2 adds `by_peakRatio`.
+MotionGuard (Design choice): `events.by_startedAt` (non-unique, `Date.now()` numbers) for the timeline. A `by_peakRatio` index is only a possible future v2 (not implemented; DB_VERSION is 1).
 
 ## Key ranges and cursors
 
