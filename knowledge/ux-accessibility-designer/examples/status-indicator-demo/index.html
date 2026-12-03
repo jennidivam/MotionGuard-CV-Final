@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotionGuard status demo</title>
+<style>
+  :root { color-scheme: light dark; --bg:#ffffff; --fg:#1a1a1a; --accent:#0b57d0; --on-bg:#fde7e9; --on-fg:#8c1d18; --err:#8c1d18; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121212; --fg:#eeeeee; --accent:#8ab4f8; --on-bg:#3b1517; --on-fg:#ffb4ab; --err:#ffb4ab; } }
+  body { font: 1rem/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); margin: 1rem; }
+  button { min-width: 44px; min-height: 44px; padding: 0 1rem; font: inherit; border: 2px solid var(--fg); border-radius: 6px; background: transparent; color: var(--fg); }
+  button:disabled { opacity: .6; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #cam-indicator { display: inline-block; padding: .25rem .75rem; border-radius: 999px; background: var(--on-bg); color: var(--on-fg); font-weight: 600; }
+  #cam-indicator[hidden] { display: none; }
+  .dot { animation: pulse 1.5s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  #error { color: var(--err); }
+  video { width: 320px; height: 240px; object-fit: contain; background: #000; display: block; margin-top: .5rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MotionGuard</h1>
+  <p id="cam-indicator" hidden><span class="dot" aria-hidden="true">●</span> Camera ON, detecting motion locally</p>
+</header>
+<main>
+  <p id="notice">MotionGuard uses your camera to spot movement. Video stays on this device. Nothing is uploaded.</p>
+  <button type="button" id="start">Start Camera</button>
+  <button type="button" id="stop" hidden>Stop Camera</button>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="error" role="alert"></div>
+  <video id="video" muted playsinline></video>
+</main>
+<script type="module">
+// Strings come from copy-starter.md (keys must match).
+const COPY = {
+  'status.cameraOn': 'Camera on. Press Escape or Stop Camera to turn it off.',
+  'status.cameraOff': 'Camera off.',
+  'error.camera.notAllowed': 'Camera access is turned off for this site. To use MotionGuard, allow the camera in your browser’s site settings, then press Start Camera.',
+  'error.camera.notFound': 'No camera was found. Connect a camera, then press Start Camera.',
+  'error.camera.notReadable': 'The camera is being used by another app. Close other apps or tabs that use the camera, then press Start Camera.',
+  'error.camera.insecure': 'The camera only works on a secure page. Open MotionGuard from its https:// address.',
+  'error.camera.generic': 'The camera could not start. Press Start Camera to try again.',
+};
+const ERROR_KEY = { NotAllowedError: 'error.camera.notAllowed', SecurityError: 'error.camera.notAllowed',
+  NotFoundError: 'error.camera.notFound', NotReadableError: 'error.camera.notReadable' };
+
+const $ = id => document.getElementById(id);
+const startBtn = $('start'), stopBtn = $('stop'), video = $('video');
+const baseTitle = document.title;
+let stream = null;
+
+function say(key) { $('status').textContent = COPY[key]; }
+function showError(key) { $('error').textContent = key ? COPY[key] : ''; }
+
+async function start() {
+  showError(null);
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return showError('error.camera.insecure');
+  startBtn.disabled = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  } catch (err) {
+    startBtn.disabled = false;
+    window.__lastErrorName = err.name;
+    return showError(ERROR_KEY[err.name] ?? 'error.camera.generic');
+  }
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+  $('cam-indicator').hidden = false;
+  document.title = '● ' + baseTitle;
+  startBtn.hidden = true; startBtn.disabled = false;
+  stopBtn.hidden = false; stopBtn.focus();
+  say('status.cameraOn');
+}
+
+function stop() {
+  if (!stream) return;
+  for (const t of stream.getTracks()) t.stop();
+  window.__stoppedTracks = stream.getTracks().map(t => t.readyState);
+  stream = null; video.srcObject = null;
+  $('cam-indicator').hidden = true;
+  document.title = baseTitle;
+  stopBtn.hidden = true; startBtn.hidden = false; startBtn.focus();
+  say('status.cameraOff');
+}
+
+startBtn.addEventListener('click', start);
+stopBtn.addEventListener('click', stop);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && stream) stop(); });
+addEventListener('pagehide', stop);
+</script>
+</body>
+</html>

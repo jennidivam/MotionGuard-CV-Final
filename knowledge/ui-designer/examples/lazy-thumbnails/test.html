@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>lazy-thumbnails test</title>
+<style>
+  #list { height: 300px; overflow-y: auto; list-style: none; margin: 0; padding: 0; width: 200px; }
+  #list li { height: 130px; }
+</style>
+<ul id="list" aria-label="Event library"></ul>
+<script type="module">
+import { createThumbList } from './lazy-thumbs.js';
+const checks = [];
+const ok = (name, cond, detail) => checks.push({ name, pass: !!cond, detail });
+const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const settle = async () => { for (let i = 0; i < 5; i++) await frames(); };
+
+// Count object URL calls.
+let created = 0, revoked = 0;
+const oc = URL.createObjectURL, or = URL.revokeObjectURL;
+URL.createObjectURL = b => { created++; return oc.call(URL, b); };
+URL.revokeObjectURL = u => { revoked++; return or.call(URL, u); };
+
+// Fake snapshot store: 1x1 canvas JPEGs.
+const c = document.createElement('canvas'); c.width = c.height = 1;
+const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+const fetched = [];
+const getBlob = async id => { fetched.push(id); return blob; };
+
+const list = document.getElementById('list');
+const thumbs = createThumbList(list, { getBlob, rootMargin: '0px' });
+thumbs.render(Array.from({ length: 50 }, (_, i) => ({ id: String(i), label: `Motion event ${i}` })));
+await settle();
+// 300px viewport / 130px rows -> rows 0,1,2 visible.
+ok('only visible items loaded', fetched.length > 0 && fetched.length <= 4 && created === fetched.length, { fetched: [...fetched], created });
+
+list.scrollTop = 130 * 20; await settle();
+ok('scrolling loads newly visible items', fetched.includes('20') && fetched.length <= 8, { fetched: [...fetched] });
+
+const before = revoked;
+thumbs.remove('20'); await settle();
+ok('remove revokes that URL', revoked === before + 1 && !list.querySelector('li[data-id="20"]'), { revoked });
+
+const loaded = thumbs.loadedCount();
+ok('created - revoked = loaded', created - revoked === loaded, { created, revoked, loaded });
+
+thumbs.clear(); await settle();
+ok('clear revokes everything', created === revoked && thumbs.loadedCount() === 0 && list.children.length === 0, { created, revoked });
+
+window.__result = { passed: checks.filter(c => c.pass).length, total: checks.length, checks };
+window.__done = true;
+</script>
+</html>
