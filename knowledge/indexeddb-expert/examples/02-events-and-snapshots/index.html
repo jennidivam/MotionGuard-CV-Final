@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MotionGuard IDB example 02: events + JPEG snapshots</title>
+<pre id="log">running…</pre>
+<script type="module">
+import { openDB, done, saveEvent, listEvents, getSnapshotURL, deleteAllEvents, count } from './db.js';
+const c = {};
+const show = () => (document.getElementById('log').textContent = JSON.stringify(c, null, 2));
+const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+
+try {
+  await deleteAllEvents();
+  // A "snapshot" like the webcam module makes: canvas → JPEG Blob, made BEFORE the transaction.
+  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+  canvas.getContext('2d').fillStyle = '#c33'; canvas.getContext('2d').fillRect(0, 0, 160, 120);
+  const jpeg = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob null'))), 'image/jpeg', 0.8));
+  c.blob = { type: jpeg.type, nonEmpty: jpeg.size > 0 };
+
+  for (const t of [1000, 2000, 3000]) await saveEvent({ startedAt: t, endedAt: t + 500, peakRatio: t / 1e4 }, jpeg);
+  c.page1 = (await listEvents({ limit: 2 })).map((e) => e.startedAt);
+  c.page2 = (await listEvents({ before: 2000, limit: 2 })).map((e) => e.startedAt);
+
+  // Read the Blob back and display it through an object URL, then revoke it.
+  const newest = (await listEvents({ limit: 1 }))[0];
+  const url = await getSnapshotURL(newest.id);
+  const img = new Image(); img.src = url; await img.decode();
+  c.imgFromIDB = `${img.naturalWidth}x${img.naturalHeight}`; URL.revokeObjectURL(url);
+
+  // Atomicity: the snapshot write fails (no eventId → DataError), so the event add is rolled back too.
+  const db = await openDB();
+  const bad = db.transaction(['events', 'snapshots'], 'readwrite');
+  bad.objectStore('events').add({ startedAt: 4000 });
+  try { bad.objectStore('snapshots').put({ blob: jpeg }); } catch (e) { c.badPutThrew = e.name; bad.abort(); }
+  try { await done(bad); } catch (e) { c.badTx = e.name; }
+  c.eventsAfterAbort = await count('events');
+
+  // Lifetime: awaiting a timer inside a transaction lets it auto-commit.
+  const lateStore = db.transaction('events', 'readwrite').objectStore('events');
+  await tick(20);
+  try { lateStore.add({ startedAt: 5000 }); c.lateAdd = 'ok'; } catch (e) { c.lateAdd = e.name; }
+  try { lateStore.transaction.objectStore('events'); c.lateObjectStore = 'ok'; } catch (e) { c.lateObjectStore = e.name; }
+
+  // Error handling: a duplicate key (ConstraintError) with stopPropagation() only vs preventDefault().
+  async function dupWith(handle) {
+    const tx = db.transaction('events', 'readwrite');
+    const req = tx.objectStore('events').add({ id: newest.id, startedAt: 9 });
+    req.onerror = (e) => handle(e);
+    tx.objectStore('events').put({ id: 999, startedAt: 9 });   // a second, valid write in the same tx
+    try { await done(tx); return 'complete'; } catch (e) { return `abort (${e.name})`; }
+  }
+  c.dupStopPropagationOnly = await dupWith((e) => e.stopPropagation());
+  c.dupPreventDefault = await dupWith((e) => { e.preventDefault(); e.stopPropagation(); });
+  c.id999Kept = (await listEvents()).some((e) => e.id === 999);
+
+  await deleteAllEvents();
+  c.afterDeleteAll = [await count('events'), await count('snapshots')];
+  c.pass = c.blob.type === 'image/jpeg' && c.page1.join() === '3000,2000' && c.page2.join() === '1000' &&
+    c.imgFromIDB === '160x120' && c.badTx === 'AbortError' && c.eventsAfterAbort === 3 &&
+    c.lateAdd === 'TransactionInactiveError' && c.lateObjectStore === 'InvalidStateError' &&
+    c.dupStopPropagationOnly.startsWith('abort') && c.dupPreventDefault === 'complete' && c.id999Kept && c.afterDeleteAll.join() === '0,0';
+} catch (e) { c.pass = false; c.error = `${e.name}: ${e.message}`; }
+show(); window.__result = c; window.__done = true;
+</script>

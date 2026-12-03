@@ -35,4 +35,4 @@ Source: `docs/07-privacy-responsible-design.md` §2. Target: WCAG 2.2 AA.
 
 ## Error messages
 
-Plain language, say what happened + what to do next, no jargon or error codes in the main text (codes may go in a details element). All strings live in `knowledge/ux-a11y/copy.md`.
+Plain language, say what happened + what to do next, no jargon or error codes in the main text (codes may go in a details element). All strings live in `knowledge/ux-accessibility-designer/copy.md`.

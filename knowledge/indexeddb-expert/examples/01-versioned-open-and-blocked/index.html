@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MotionGuard IDB example 01: versioned open, migration, blocked upgrade</title>
+<pre id="log">running…</pre>
+<script type="module">
+// Self-checking demo. Results go to <pre id="log"> and window.__result.
+const out = []; const log = (m) => { out.push(m); document.getElementById('log').textContent = out.join('\n'); };
+const checks = {};
+
+// The MotionGuard migration, written once and used for every open.
+function migrate(event, req) {
+  const db = req.result, tx = req.transaction;
+  switch (event.oldVersion) {
+    case 0: {
+      const events = db.createObjectStore('events', { keyPath: 'id', autoIncrement: true });
+      events.createIndex('by_startedAt', 'startedAt');
+      db.createObjectStore('snapshots', { keyPath: 'eventId' });
+      db.createObjectStore('settings', { keyPath: 'key' });
+    }
+    // falls through
+    case 1: {
+      if (event.newVersion < 2) break;
+      const events = tx.objectStore('events');
+      events.createIndex('by_peakRatio', 'peakRatio');
+      // Back-fill a field on existing records, inside the same versionchange transaction.
+      events.openCursor().onsuccess = (e) => {
+        const c = e.target.result; if (!c) return;
+        if (c.value.peakRatio === undefined) c.update({ ...c.value, peakRatio: 0 });
+        c.continue();
+      };
+    }
+  }
+}
+
+function open(name, version, trace) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, version);
+    req.onupgradeneeded = (e) => { trace.push(`upgradeneeded ${e.oldVersion}->${e.newVersion}`); migrate(e, req); };
+    req.onblocked = (e) => trace.push(`blocked (old=${e.oldVersion}, new=${e.newVersion})`);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+const del = (name) => new Promise((r) => { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = () => r(); });
+const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+try {
+  await del('mg-ex01'); await del('mg-ex01-fresh');
+
+  // 1. A user on v1 with one stored event.
+  const trace = [];
+  const v1 = await open('mg-ex01', 1, trace);
+  const tx = v1.transaction('events', 'readwrite');
+  tx.objectStore('events').add({ startedAt: 1000, endedAt: 2000 });
+  await new Promise((r) => (tx.oncomplete = r));
+  checks.v1Stores = [...v1.objectStoreNames].join(',');
+
+  // 2. The same page (or another tab) opens v2 while v1 is still open.
+  //    v1 closes itself on versionchange, but late (50 ms), so "blocked" is observable.
+  v1.onversionchange = (e) => { trace.push(`versionchange on v1 conn (new=${e.newVersion})`); setTimeout(() => v1.close(), 50); };
+  const v2 = await open('mg-ex01', 2, trace);
+  trace.push('success v2');
+  checks.trace = trace;
+  const evStore = v2.transaction('events').objectStore('events');
+  checks.v2Indexes = [...evStore.indexNames].join(',');
+  checks.backfilled = (await reqP(evStore.get(1))).peakRatio;
+  v2.close();
+
+  // 3. A brand-new user goes straight to v2: the fall-through runs every step.
+  const freshTrace = [];
+  const fresh = await open('mg-ex01-fresh', 2, freshTrace);
+  checks.freshTrace = freshTrace;
+  checks.freshIndexes = [...fresh.transaction('events').objectStore('events').indexNames].join(',');
+  fresh.close();
+  await del('mg-ex01'); await del('mg-ex01-fresh');
+
+  const pass =
+    checks.v1Stores === 'events,settings,snapshots' &&
+    checks.trace.join('|') === 'upgradeneeded 0->1|versionchange on v1 conn (new=2)|blocked (old=1, new=2)|upgradeneeded 1->2|success v2' &&
+    checks.v2Indexes === 'by_peakRatio,by_startedAt' && checks.backfilled === 0 &&
+    checks.freshTrace.join('|') === 'upgradeneeded 0->2' && checks.freshIndexes === 'by_peakRatio,by_startedAt';
+  checks.pass = pass;
+  log(JSON.stringify(checks, null, 2));
+} catch (err) {
+  checks.pass = false; checks.error = `${err.name}: ${err.message}`; log(checks.error);
+}
+window.__result = checks; window.__done = true;
+</script>

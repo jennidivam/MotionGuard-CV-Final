@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>01 · Frame differencing (OpenCV.js 4.13.0)</title>
+<style>canvas { border: 1px solid #888; margin: 4px; } pre { white-space: pre-wrap; }</style>
+<h1>Frame differencing on synthetic frames</h1>
+<p>Gray · diff · mask, plus boxes drawn on the last frame.</p>
+<canvas id="gray"></canvas><canvas id="diff"></canvas><canvas id="mask"></canvas><canvas id="boxes"></canvas>
+<pre id="out">Loading OpenCV.js…</pre>
+<script src="../opencv.js"></script>          <!-- official opencv.js 4.13.0, see ../README.md -->
+<script src="../shared/synthetic.js"></script>
+<script src="motion-pipeline.js"></script>
+<script>
+const SETTINGS = { blurSize: 21, alpha: 0.05, threshold: 25, minAreaRatio: 0.005, dilateIterations: 2 };
+const contains = (b, r) => b.x <= r.x && b.y <= r.y && b.x + b.w >= r.x + r.w && b.y + b.h >= r.y + r.h;
+
+function run(settings, frames) {
+  MotionPipeline.init();
+  const log = [];
+  let last;
+  try {
+    for (let t = 0; t < frames; t++) {
+      last = MotionPipeline.process(Synthetic.makeFrame(t), settings);
+      log.push({ t, boxes: last.boxes.length, ratio: +last.ratio.toFixed(4) });
+    }
+    const sq = Synthetic.squareRect(frames - 1);
+    // The square must be covered by the union of boxes (running average leaves a "ghost trail").
+    const union = last.boxes.reduce((u, b) => ({ x: Math.min(u.x, b.x), y: Math.min(u.y, b.y),
+      x2: Math.max(u.x2, b.x + b.w), y2: Math.max(u.y2, b.y + b.h) }), { x: 1e9, y: 1e9, x2: -1, y2: -1 });
+    const unionBox = { x: union.x, y: union.y, w: union.x2 - union.x, h: union.y2 - union.y };
+    return { settings, lastBoxes: last.boxes, square: sq, covered: contains(unionBox, sq),
+             warmupFirst: log[0].boxes === 0, log: log.slice(-3) };
+  } finally {
+    // show debug images for the last frame, then free everything
+    const d = MotionPipeline.debug();
+    cv.imshow('gray', d.gray); cv.imshow('diff', d.diff); cv.imshow('mask', d.mask);
+    MotionPipeline.free();
+  }
+}
+
+(async () => {
+  // opencv.js 4.13.0: `cv` is a thenable Module, not a Promise. `await cv` hangs (it resolves to
+  // itself), so wait with cv.then() and resolve with undefined. See ../../docs/loading-and-init.md.
+  await new Promise((resolve, reject) => {
+    if (self.cv && cv.Mat) return resolve();
+    if (typeof cv?.then === 'function') cv.then(() => resolve());
+    else reject(new Error('opencv.js not loaded'));
+  });
+  // Static scene: the same frame twice with only noise → expect zero boxes.
+  MotionPipeline.init();
+  MotionPipeline.process(Synthetic.makeFrame(0, { square: false }), SETTINGS);
+  const still = MotionPipeline.process(Synthetic.makeFrame(1, { square: false }), SETTINGS);
+  MotionPipeline.free();
+
+  const runningAvg = run(SETTINGS, 12);
+  const prevFrame = run({ ...SETTINGS, alpha: 1 }, 12);   // alpha = 1 → previous-frame differencing
+
+  // draw boxes of the running-average run on the last frame
+  const c = document.getElementById('boxes'); c.width = 320; c.height = 240;
+  const ctx = c.getContext('2d'); ctx.putImageData(Synthetic.makeFrame(11), 0, 0);
+  ctx.strokeStyle = 'lime'; ctx.lineWidth = 2;
+  for (const b of runningAvg.lastBoxes) ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+  const result = { staticBoxes: still.boxes.length, runningAvg, prevFrame,
+                   pass: still.boxes.length === 0 && runningAvg.covered && prevFrame.covered && runningAvg.warmupFirst };
+  document.getElementById('out').textContent = JSON.stringify(result, null, 2);
+  window.__result = result; window.__done = true;     // hooks for the Playwright test
+})();
+</script>
+</html>

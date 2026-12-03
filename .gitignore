@@ -1,0 +1,3 @@
+# Never commit the 10.9 MB OpenCV.js build in knowledge examples (download it, see knowledge/opencv-expert/README.md)
+knowledge/**/opencv.js
+node_modules/

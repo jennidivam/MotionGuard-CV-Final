@@ -14,15 +14,17 @@ Source: `docs/05-netlify-deployment.md` (Netlify docs: Create deploys, File-base
 - Mirror every header rule in `public/_headers` so drag-and-drop deploys (which upload only `public/`) keep them.
 - Headers:
   - `/*`: `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and
-    `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`
+    `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`
   - `/vendor/*`: `Cache-Control: public, max-age=31536000, immutable` (versioned folder `opencv-4.13.0`).
   - `/*.wasm`: `Content-Type: application/wasm` (only matters for a `--disable_single_file` build).
   - `/js/*`: `Cache-Control: public, max-age=0, must-revalidate`.
 - Netlify default for static assets without headers: `Cache-Control: public, max-age=0, must-revalidate`. Every deploy invalidates the CDN cache.
 
-## CSP verification (open Verify item)
+## CSP: `'unsafe-eval'` is required (resolved)
 
-First deploy the CSP as `Content-Security-Policy-Report-Only` and check the Console. If `opencv.js` triggers an `unsafe-eval` violation, add `'unsafe-eval'` to `script-src` only with a documented reason, then switch to the enforcing header.
+(**Verified 2026-12-03**, headless Chromium 158: without `'unsafe-eval'` the official opencv.js 4.13.0 throws `EvalError … 'unsafe-eval' is not an allowed source of script` and never initialises; Embind creates functions with `new Function(...)`. A looser CSP on the worker script alone did not help, because Chromium applied the page's policy to the dedicated worker. Details: `knowledge/wasm-worker-expert/docs/05-webassembly-security-and-csp.md`.)
+
+Keep `'unsafe-eval'` in `script-src`, never add inline scripts or other origins, and explain the trade-off in the README/report. Test any CSP change as `Content-Security-Policy-Report-Only` first and check the Console.
 
 ## Deploy
 

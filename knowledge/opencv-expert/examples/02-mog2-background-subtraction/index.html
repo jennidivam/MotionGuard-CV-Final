@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>02 · MOG2 background subtraction with shadows (OpenCV.js 4.13.0)</title>
+<style>canvas { border: 1px solid #888; margin: 4px; } pre { white-space: pre-wrap; }</style>
+<h1>MOG2 background subtraction: foreground 255, shadow 127</h1>
+<p>Left: last frame. Middle: raw MOG2 mask (gray = shadow). Right: mask after threshold &gt; 127 (shadows removed).</p>
+<canvas id="frame"></canvas><canvas id="raw"></canvas><canvas id="clean"></canvas>
+<pre id="out">Loading OpenCV.js…</pre>
+<script src="../opencv.js"></script>          <!-- official opencv.js 4.13.0, see ../README.md -->
+<script src="../shared/synthetic.js"></script>
+<script>
+// Scene: 30 static frames (MOG2 learns the background), then a bright square (a "person", 240 on 100)
+// and a darker rectangle (a "shadow", 60 on 100 → brightness ratio 0.6, inside MOG2's Tau = 0.5..1).
+const LEARN = 30, FRAMES = 36;
+const SCENE = { startAt: LEARN, speed: 4, shadow: { level: 60, x0: 20, y: 160, w: 40, h: 20 } };
+
+function cvReady() {
+  return new Promise((resolve, reject) => {
+    if (self.cv && cv.Mat) return resolve();
+    if (typeof cv?.then === 'function') cv.then(() => resolve());   // never `await cv`: it hangs
+    else reject(new Error('opencv.js not loaded'));
+  });
+}
+
+/** Count pixel values inside rect r of a CV_8UC1 mask: {fg: 255, shadow: 127, bg: 0}. */
+function histIn(mask, r) {
+  const h = { fg: 0, shadow: 0, bg: 0, other: 0 };
+  for (let y = r.y + 2; y < r.y + r.h - 2; y++)          // 2 px inset: ignore blurred edges
+    for (let x = r.x + 2; x < r.x + r.w - 2; x++) {
+      const v = mask.data[y * mask.cols + x];
+      if (v === 255) h.fg++; else if (v === 127) h.shadow++; else if (v === 0) h.bg++; else h.other++;
+    }
+  return h;
+}
+
+(async () => {
+  await cvReady();
+  // history 500, varThreshold 16, detectShadows true = the OpenCV defaults, written out for clarity.
+  const mog2 = new cv.BackgroundSubtractorMOG2(500, 16, true);
+  const rgb = new cv.Mat(), raw = new cv.Mat(), clean = new cv.Mat();
+  const kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(3, 3));
+  const result = {};
+  try {
+    let staticFg = -1;
+    for (let t = 0; t < FRAMES; t++) {
+      const src = cv.matFromImageData(Synthetic.makeFrame(t, SCENE));
+      try {
+        cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);      // MOG2 shadow test is per colour channel; drop alpha
+        mog2.apply(rgb, raw);                          // learningRate default −1 = automatic
+        if (t === LEARN - 1) staticFg = cv.countNonZero(raw);   // last static frame: should be ~0
+      } finally { src.delete(); }
+    }
+    const t = FRAMES - 1;
+    const sq = Synthetic.squareRect(t, SCENE);
+    const sh = { x: SCENE.shadow.x0 + (t - LEARN) * SCENE.speed, y: SCENE.shadow.y, w: SCENE.shadow.w, h: SCENE.shadow.h };
+
+    // Remove shadows: keep only 255. Any threshold in 127..254 works; 200 leaves margin.
+    cv.threshold(raw, clean, 200, 255, cv.THRESH_BINARY);
+    cv.morphologyEx(clean, clean, cv.MORPH_OPEN, kernel);
+
+    Object.assign(result, {
+      staticForegroundPixels: staticFg,
+      rawInSquare: histIn(raw, sq), rawInShadow: histIn(raw, sh),
+      cleanInSquare: histIn(clean, sq), cleanInShadow: histIn(clean, sh),
+    });
+    const n = (h) => h.fg + h.shadow + h.bg + h.other;
+    // Thresholds leave margin over the observed values (see README: ~84 noise px, ~0.88–0.91 ratios).
+    result.pass = staticFg < 0.005 * 320 * 240                        // < 0.5 % noise on a static scene
+      && result.rawInSquare.fg / n(result.rawInSquare) > 0.8          // person = foreground
+      && result.rawInShadow.shadow / n(result.rawInShadow) > 0.8      // shadow = 127
+      && result.cleanInShadow.fg === 0                                // threshold removed shadow
+      && result.cleanInSquare.fg / n(result.cleanInSquare) > 0.8;     // person kept
+
+    const f = document.getElementById('frame'); f.width = 320; f.height = 240;
+    f.getContext('2d').putImageData(Synthetic.makeFrame(t, SCENE), 0, 0);
+    cv.imshow('raw', raw); cv.imshow('clean', clean);
+  } catch (e) {
+    result.error = String(e); result.pass = false;
+  } finally {
+    rgb.delete(); raw.delete(); clean.delete(); kernel.delete();
+    mog2.delete();                                    // algorithm objects live on the Wasm heap too
+  }
+  document.getElementById('out').textContent = JSON.stringify(result, null, 2);
+  window.__result = result; window.__done = true;
+})();
+</script>
+</html>

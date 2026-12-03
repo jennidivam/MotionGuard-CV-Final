@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MotionGuard webcam example 02: frame grab + snapshot</title>
+<button id="run" type="button">Start Camera and run 2-second test</button>
+<p id="status" role="status" aria-live="polite"></p>
+<video id="preview" autoplay playsinline muted width="320"></video>
+<img id="shot" alt="Snapshot taken at the end of the test" width="160">
+<pre id="log"></pre>
+<script type="module">
+import { startFrameLoop, snapshotJPEG } from './frame-grab.js';
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+$('run').addEventListener('click', async () => {          // camera starts only from this click
+  $('run').disabled = true;
+  const r = {};
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 } } });
+    const video = $('preview');
+    video.srcObject = stream;
+    await new Promise((res) => video.addEventListener('loadedmetadata', res, { once: true }));
+    await video.play();
+    $('status').textContent = 'Camera on.';
+
+    // Slow consumer: 250 ms per frame (a busy worker) while we ask for 10 fps.
+    let busySum = 0, frameSize = '';
+    const loop = startFrameLoop(video, { fps: 10, width: 320, consume: async (img) => { frameSize = `${img.width}x${img.height}`; await sleep(250); busySum++; } });
+    await sleep(2000);
+    loop.stop();
+    Object.assign(r, loop.stats, { frameSize, consumed: busySum });
+
+    const blob = await snapshotJPEG(video, 0.8);
+    r.snapshot = { type: blob.type, nonEmpty: blob.size > 0 };
+    const url = URL.createObjectURL(blob);
+    $('shot').src = url; await $('shot').decode();
+    r.snapshot.decoded = `${$('shot').naturalWidth}x${$('shot').naturalHeight}`;
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    r.error = `${e.name}: ${e.message}`;
+  } finally {
+    stream?.getTracks().forEach((t) => t.stop());
+    $('preview').srcObject = null;
+    r.tracksAfterStop = stream ? stream.getTracks().map((t) => t.readyState) : [];
+    $('status').textContent = 'Camera off.';
+  }
+  // Pass: frames were grabbed, never more than one in flight, a slow consumer caused drops, not a queue.
+  r.pass = !r.error && r.grabbed >= 4 && r.grabbed <= 10 && r.maxInFlight === 1 && r.skippedBusy > 0 &&
+    r.snapshot.type === 'image/jpeg' && r.tracksAfterStop.every((s) => s === 'ended');
+  $('log').textContent = JSON.stringify(r, null, 2);
+  window.__result = r; window.__done = true;
+});
+window.__ready = true;
+</script>

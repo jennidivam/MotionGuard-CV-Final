@@ -27,8 +27,8 @@ Testing denial on purpose: *Site settings → Camera → Block*, reload, press S
 | `NetworkError: Failed to execute 'importScripts'` | Same as above, or CSP `script-src` blocks it | Console + Network | Correct path. Allow `'self'` |
 | `TypeError: … Incorrect response MIME type. Expected 'application/wasm'` | Separate `.wasm` served as `application/octet-stream`/`text/html` | Network → `.wasm` → *Headers* → `content-type` | Add the `/*.wasm` header rule ([05](05-netlify-deployment.md)) or use the single-file build |
 | `.wasm` returns your `index.html` (200, small size) | SPA redirect rule `/* /index.html 200` catches the missing file | Network → response preview | Fix the path. Avoid catch-all redirects |
-| `CompileError: WebAssembly.instantiate(): Refused to compile… 'unsafe-eval'` / `wasm-unsafe-eval` | CSP too strict | Console CSP violation message | Add `'wasm-unsafe-eval'` (and `'unsafe-eval'` only if the message demands it) |
-| `cv is not defined` / `cv.Mat is not a constructor` | Used `cv` before the runtime was ready | Log in `onRuntimeInitialized` | Wait: `cv = (cv instanceof Promise) ? await cv : cv` |
+| `CompileError: WebAssembly.instantiate(): Refused to compile… 'unsafe-eval'` / `wasm-unsafe-eval` | CSP too strict | Console CSP violation message | Add `'wasm-unsafe-eval'`. An `EvalError` mentioning `'unsafe-eval'` from opencv.js 4.13.0 needs `'unsafe-eval'` too (verified; see docs/05 §3) |
+| `cv is not defined` / `cv.Mat is not a constructor` | Used `cv` before the runtime was ready | Log in `onRuntimeInitialized` | Wait for `Module.onRuntimeInitialized` or `cv.then(() => resolve())`. In 4.13.0 `cv` is a thenable, not a Promise: the tutorial's `instanceof Promise` unwrap skips the wait and **`await cv` hangs** (verified 2026-12-03) |
 | Works locally, not on Netlify | Case-sensitive paths (`OpenCV.js` vs `opencv.js`) | Network 404 | Match case exactly |
 | Very slow first load | Several-MB file + compile | Network → *Size*/*Time*; Performance panel | Long-cache the versioned file. Show a progress message |
 

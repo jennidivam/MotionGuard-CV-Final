@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>03 · cv.Mat cleanup: correct vs leaky (OpenCV.js 4.13.0)</title>
+<style>pre { white-space: pre-wrap; }</style>
+<h1>cv.Mat cleanup, measured on the Wasm heap</h1>
+<p>Runs the same per-frame work twice on 640×480 frames: once deleting everything, once "forgetting"
+<code>src.delete()</code> and the <code>contours.get(i)</code> results. The heap size (<code>cv.HEAPU8.length</code>) is read before and after.</p>
+<pre id="out">Loading OpenCV.js…</pre>
+<script src="../opencv.js"></script>          <!-- official opencv.js 4.13.0, see ../README.md -->
+<script src="../shared/synthetic.js"></script>
+<script>
+function cvReady() {
+  return new Promise((resolve, reject) => {
+    if (self.cv && cv.Mat) return resolve();
+    if (typeof cv?.then === 'function') cv.then(() => resolve());   // never `await cv`: it hangs
+    else reject(new Error('opencv.js not loaded'));
+  });
+}
+const MB = (n) => +(n / 1048576).toFixed(1);
+const heap = () => cv.HEAPU8.length;   // re-read every time: the view is replaced when memory grows
+
+// Long-lived Mats: allocated once, reused every frame, deleted once at the end.
+let gray, mask, hierarchy;
+
+/** CORRECT: every Mat/MatVector created in the frame is deleted in finally. */
+function frameCorrect(img) {
+  const src = cv.matFromImageData(img);
+  const contours = new cv.MatVector();
+  try {
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    cv.threshold(gray, mask, 200, 255, cv.THRESH_BINARY);
+    cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+    let n = 0;
+    for (let i = 0; i < contours.size(); i++) {
+      const c = contours.get(i);               // a NEW Mat (copy) → delete
+      try { n += cv.boundingRect(c).width > 0 ? 1 : 0; } finally { c.delete(); }
+    }
+    return n;
+  } finally { src.delete(); contours.delete(); }
+}
+
+/** LEAKY (do not copy): src and the get(i) Mats are never deleted. */
+function frameLeaky(img) {
+  const src = cv.matFromImageData(img);        // 640×480×4 = 1.17 MB, never freed
+  const contours = new cv.MatVector();
+  cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+  cv.threshold(gray, mask, 200, 255, cv.THRESH_BINARY);
+  cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+  let n = 0;
+  for (let i = 0; i < contours.size(); i++) n += cv.boundingRect(contours.get(i)).width > 0 ? 1 : 0;
+  contours.delete();
+  return n;
+}
+
+function measure(fn, frames, img) {
+  const before = heap();
+  for (let t = 0; t < frames; t++) fn(img);
+  return { frames, heapBeforeMB: MB(before), heapAfterMB: MB(heap()), grewMB: MB(heap() - before) };
+}
+
+(async () => {
+  await cvReady();
+  const img = Synthetic.makeFrame(5, { width: 640, height: 480 });   // one frame, reused
+  gray = new cv.Mat(); mask = new cv.Mat(); hierarchy = new cv.Mat();
+  const result = {};
+  try {
+    frameCorrect(img);                         // warm-up: lets the long-lived Mats reach full size
+    // Correct run FIRST: Wasm memory can grow but never shrinks, so a leak run would hide it.
+    result.correct = measure(frameCorrect, 300, img);
+    result.leaky = measure(frameLeaky, 150, img);   // 150 × 1.17 MB ≈ 176 MB > the 128 MB initial heap
+    result.pass = result.correct.grewMB === 0 && result.leaky.grewMB > 50;
+  } catch (e) {
+    result.error = String(e); result.pass = false;
+  } finally {
+    gray.delete(); mask.delete(); hierarchy.delete();
+  }
+  document.getElementById('out').textContent = JSON.stringify(result, null, 2);
+  window.__result = result; window.__done = true;
+})();
+</script>
+</html>

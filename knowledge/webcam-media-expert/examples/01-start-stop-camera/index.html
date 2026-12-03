@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MotionGuard webcam example 01: start / stop</title>
+<style>#indicator{display:none;color:#fff;background:#b00;padding:2px 8px;border-radius:4px}#indicator.on{display:inline-block}</style>
+<p>
+  <button id="start" type="button">Start Camera</button>
+  <button id="stop" type="button" disabled>Stop Camera</button>
+  <span id="indicator" aria-hidden="true">● Camera on</span>
+</p>
+<p id="hint"></p>
+<p id="status" role="status" aria-live="polite"></p>
+<video id="preview" autoplay playsinline muted width="320"></video>
+<script type="module">
+import { createCamera, cameraPermissionState } from './camera.js';
+const $ = (id) => document.getElementById(id);
+const cam = createCamera($('preview'), {
+  onState: (s) => {
+    $('start').disabled = s !== 'idle';
+    $('stop').disabled = s !== 'live';
+    $('indicator').classList.toggle('on', s === 'live');
+  },
+  onMessage: (text, code) => { $('status').textContent = text; window.__lastCode = code; },
+});
+$('start').addEventListener('click', () => cam.start({ deviceId: new URLSearchParams(location.search).get('device') || undefined }));
+$('stop').addEventListener('click', () => { cam.stop(); $('status').textContent = 'Camera off.'; });
+
+const perm = await cameraPermissionState();
+$('hint').textContent = perm === 'denied'
+  ? 'Camera access is blocked for this site. Allow it in the browser’s site settings.'
+  : 'Your browser will ask for camera access when you press Start Camera.';
+window.__cam = cam; window.__perm = perm; window.__ready = true;   // test hooks
+</script>

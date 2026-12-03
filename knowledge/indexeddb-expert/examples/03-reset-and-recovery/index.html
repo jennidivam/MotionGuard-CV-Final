@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MotionGuard IDB example 03: reset and recovery</title>
+<pre id="log">running…</pre>
+<script type="module">
+const c = {};
+const NAME = 'mg-ex03';
+const openP = (name, v) => new Promise((resolve, reject) => {
+  const req = indexedDB.open(name, v);
+  req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('events')) req.result.createObjectStore('events', { keyPath: 'id', autoIncrement: true }); };
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+
+// MotionGuard "Delete all data": close our connection, delete, report blocked, confirm only on success.
+function resetAll(ownDb, onBlocked) {
+  ownDb?.close();
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(NAME);
+    req.onblocked = () => onBlocked();          // another tab still has it open
+    req.onsuccess = () => resolve(req.result);  // undefined
+    req.onerror = () => reject(req.error);
+  });
+}
+
+try {
+  await resetAll(null, () => {});
+
+  // 1. Stale code asks for an older version than the one on disk → VersionError (do NOT auto-delete).
+  (await openP(NAME, 2)).close();
+  try { await openP(NAME, 1); c.lowerVersion = 'opened?!'; } catch (e) { c.lowerVersion = e.name; }
+
+  // 2. An invalid version is a synchronous TypeError.
+  try { indexedDB.open(NAME, 0); c.versionZero = 'no throw'; } catch (e) { c.versionZero = e.name; }
+
+  // 3. Deleting a database that does not exist is not an error.
+  c.deleteMissing = await new Promise((r) => { const q = indexedDB.deleteDatabase('mg-ex03-never-created'); q.onsuccess = () => r(`success, result=${q.result}`); q.onerror = () => r(q.error.name); });
+
+  // 4. Another connection (stands in for a second tab) WITHOUT a versionchange handler blocks the reset
+  //    until it closes; we close it 100 ms after "blocked".
+  const otherTab = await openP(NAME, 2);
+  const mine = await openP(NAME, 2);
+  const t4 = [];
+  await resetAll(mine, () => { t4.push('blocked'); setTimeout(() => { t4.push('other tab closed'); otherTab.close(); }, 100); });
+  t4.push('deleted'); c.resetWithStubbornTab = t4;
+
+  // 5. Same, but the other connection follows the rule (close on versionchange): no "blocked".
+  const politeTab = await openP(NAME, 1);
+  politeTab.onversionchange = () => politeTab.close();
+  const t5 = [];
+  await resetAll(null, () => t5.push('blocked'));
+  t5.push('deleted'); c.resetWithPoliteTab = t5;
+
+  c.stillListed = (await indexedDB.databases()).some((d) => d.name === NAME);
+
+  // 6. Quota and persistence (values are estimates; persist() may be refused).
+  const est = await navigator.storage.estimate();
+  c.estimate = { usageIsNumber: typeof est.usage === 'number', quotaIsNumber: typeof est.quota === 'number', quotaMiB: Math.round(est.quota / 2 ** 20) };
+  c.persisted = await navigator.storage.persisted();
+  c.persist = await navigator.storage.persist();
+
+  c.pass = c.lowerVersion === 'VersionError' && c.versionZero === 'TypeError' && c.deleteMissing === 'success, result=undefined' &&
+    c.resetWithStubbornTab.join() === 'blocked,other tab closed,deleted' && c.resetWithPoliteTab.join() === 'deleted' &&
+    c.stillListed === false && c.estimate.usageIsNumber && c.estimate.quotaIsNumber;
+} catch (e) { c.pass = false; c.error = `${e.name}: ${e.message}`; }
+document.getElementById('log').textContent = JSON.stringify(c, null, 2);
+window.__result = c; window.__done = true;
+</script>

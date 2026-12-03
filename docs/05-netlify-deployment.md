@@ -54,8 +54,8 @@ Putting the version in the folder name lets the OpenCV files be cached "forever"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     # connect-src 'self' means the page cannot send data to any other server.
-    # 'wasm-unsafe-eval' allows compiling WebAssembly.
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    # 'wasm-unsafe-eval' allows compiling WebAssembly; 'unsafe-eval' is REQUIRED by opencv.js 4.13.0 (Embind uses new Function).
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 
 # --- OpenCV: versioned path → cache for a year ----------------------------------
 [[headers]]
@@ -79,7 +79,7 @@ Putting the version in the folder name lets the OpenCV files be cached "forever"
 ### About the CSP (verify before submitting)
 
 * `wasm-unsafe-eval` is the CSP keyword that permits `WebAssembly.compile/instantiate` without allowing JS `eval`.
-* Emscripten/Embind-generated code has historically used `new Function(...)` in some builds. If the console shows a CSP violation mentioning `eval`/`unsafe-eval` from `opencv.js`, you must either add `'unsafe-eval'` to `script-src` (and document why) or relax the CSP for the worker. **Test first** by deploying the policy as `Content-Security-Policy-Report-Only`, which logs violations in the console without blocking. *(Verify: this has not been tested against the 4.13.0 prebuilt file.)*
+* **`'unsafe-eval'` is required.** (**Verified 2026-12-03**, headless Chromium 158: without `'unsafe-eval'` the official opencv.js 4.13.0 throws `EvalError … 'unsafe-eval' is not an allowed source of script` and never initialises; Embind creates functions with `new Function(...)`. A looser CSP on the worker script alone did not help, because Chromium applied the page's policy to the dedicated worker. Details: `knowledge/wasm-worker-expert/docs/05-webassembly-security-and-csp.md`.) Trade-off for the report: the policy still allows no inline scripts and no third-party origins, so `'unsafe-eval'` can only evaluate strings produced by our own self-hosted files. Keep testing new policies as `Content-Security-Policy-Report-Only` first.
 * `connect-src 'self'` is a strong, checkable **privacy guarantee**: even buggy code cannot `fetch()` to another server.
 
 ## 4. MIME types

@@ -11,15 +11,15 @@ This roster defines the AI expert agents that design, build, test and ship Motio
 | # | Agent | Name | Role (one line) | Model | Knowledge folder |
 |---|---|---|---|---|---|
 | 0 | **Orchestrator** *(required)* | **Juno** | Plans the work, assigns tasks, enforces contracts and constraints, integrates the result | `opus` (Claude Opus 5.5) | `knowledge/orchestrator/` |
-| 1 | **OpenCV.js expert** *(required)* | **Iris** | Designs and tunes the motion-detection pipeline in OpenCV.js 4.13.0 | `sonnet` (Claude Sonnet 5.5) | `knowledge/opencv/` |
-| 2 | **WebAssembly & Web Worker expert** *(required)* | **Wren** | Loads OpenCV.js/Wasm in a worker, owns threading, messaging and memory safety | `opus` (Claude Opus 5.5) | `knowledge/wasm-worker/` |
-| 3 | **IndexedDB expert** *(required)* | **Ines** | Owns the versioned local event library: schema, migrations, transactions, quota | `sonnet` (Claude Sonnet 5.5) | `knowledge/indexeddb/` |
-| 4 | Webcam & browser-media expert | **Camila** | Owns camera permission, stream lifecycle, frame capture and Stop | `sonnet` (Claude Sonnet 5.5) | `knowledge/media/` |
-| 5 | Front-end / UI designer | **Uma** | Builds the HTML/CSS/JS interface: preview, overlay, controls, event library | `sonnet` (Claude Sonnet 5.5) | `knowledge/ui/` |
-| 6 | UX & accessibility designer | **Axel** | Designs consent, status and error flows, and makes everything WCAG 2.2 AA | `sonnet` (Claude Sonnet 5.5) | `knowledge/ux-a11y/` |
-| 7 | QA / testing expert | **Quinn** | Writes and runs test plans, finds leaks, regressions and privacy violations | `sonnet` (Claude Sonnet 5.5) | `knowledge/qa/` |
-| 8 | Netlify deployment & documentation expert | **Nora** | Ships the static site with correct headers and writes README/report docs | `haiku` (Claude Haiku 5.5) | `knowledge/deploy-docs/` |
-| 9 | Meta-agent *(team builder & reviewer)* | **Milo** | Creates and audits the agent specs, keeps the team consistent and lean | `opus` (Claude Opus 5.5) | `knowledge/meta/` |
+| 1 | **OpenCV.js expert** *(required)* | **Iris** | Designs and tunes the motion-detection pipeline in OpenCV.js 4.13.0 | `sonnet` (Claude Sonnet 5.5) | `knowledge/opencv-expert/` |
+| 2 | **WebAssembly & Web Worker expert** *(required)* | **Wren** | Loads OpenCV.js/Wasm in a worker, owns threading, messaging and memory safety | `opus` (Claude Opus 5.5) | `knowledge/wasm-worker-expert/` |
+| 3 | **IndexedDB expert** *(required)* | **Ines** | Owns the versioned local event library: schema, migrations, transactions, quota | `sonnet` (Claude Sonnet 5.5) | `knowledge/indexeddb-expert/` |
+| 4 | Webcam & browser-media expert | **Camila** | Owns camera permission, stream lifecycle, frame capture and Stop | `sonnet` (Claude Sonnet 5.5) | `knowledge/webcam-media-expert/` |
+| 5 | Front-end / UI designer | **Uma** | Builds the HTML/CSS/JS interface: preview, overlay, controls, event library | `sonnet` (Claude Sonnet 5.5) | `knowledge/ui-designer/` |
+| 6 | UX & accessibility designer | **Axel** | Designs consent, status and error flows, and makes everything WCAG 2.2 AA | `sonnet` (Claude Sonnet 5.5) | `knowledge/ux-accessibility-designer/` |
+| 7 | QA / testing expert | **Quinn** | Writes and runs test plans, finds leaks, regressions and privacy violations | `sonnet` (Claude Sonnet 5.5) | `knowledge/qa-tester/` |
+| 8 | Netlify deployment & documentation expert | **Nora** | Ships the static site with correct headers and writes README/report docs | `haiku` (Claude Haiku 5.5) | `knowledge/netlify-docs-expert/` |
+| 9 | Meta-agent *(team builder & reviewer)* | **Milo** | Creates and audits the agent specs, keeps the team consistent and lean | `opus` (Claude Opus 5.5) | `knowledge/meta-agent/` |
 
 **10 agents:** 4 required + 5 supporting + 1 meta-agent.
 
@@ -52,7 +52,7 @@ Skills are reusable instruction packs (one folder each under `.claude/skills/<sk
 | **SK-07** | `idb-contract` | DB `motionguard`, stores `events`/`snapshots`/`settings`, fall-through migrations, `onblocked`/`onversionchange`, Blob before transaction, one transaction per event | [04](04-indexeddb-storage.md) | Ines, Uma, Quinn, Juno |
 | **SK-08** | `status-and-errors-a11y` | `role="status"`/`aria-live`, colour+icon+text indicators, 44×44 px targets, keyboard Stop (`Esc`), plain-language error copy | [07 §2](07-privacy-responsible-design.md) | Axel, Uma, Camila, Quinn |
 | **SK-09** | `devtools-debugging` | Network (no off-origin requests), Application → IndexedDB, Sources → worker threads, Task Manager, Performance with GC, heap snapshot comparison | [06](06-troubleshooting.md) | Quinn, Wren, Ines, Camila, Iris |
-| **SK-10** | `static-deploy-headers` | `netlify.toml` + `public/_headers`, CSP incl. `wasm-unsafe-eval`, `Permissions-Policy: camera=(self)`, `application/wasm`, immutable versioned `/vendor/`, deploy checklist | [05](05-netlify-deployment.md) | Nora, Wren, Quinn |
+| **SK-10** | `static-deploy-headers` | `netlify.toml` + `public/_headers`, CSP incl. `wasm-unsafe-eval` + `unsafe-eval`, `Permissions-Policy: camera=(self)`, `application/wasm`, immutable versioned `/vendor/`, deploy checklist | [05](05-netlify-deployment.md) | Nora, Wren, Quinn |
 | **SK-11** | `agent-spec-authoring` | How to write an agent file: name, persona, role, inputs/outputs, skills, knowledge folder, model, escalation; how to audit for overlap | this file | Milo, Juno |
 | **SK-12** | `handoff-protocol` | TASK brief and HANDOFF report formats; all work routes through the orchestrator | [`CLAUDE.md`](../CLAUDE.md) | **All agents** |
 
@@ -118,7 +118,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Explains limitations honestly: lighting, auto-exposure, shadows, moving camera, merged blobs.
   * Produces a "debug view" mode (gray / diff / mask) for the exam demo.
 * **Shared skills:** SK-01, SK-02, SK-03, SK-04, SK-05, SK-09.
-* **Knowledge:** `knowledge/opencv/`: [01-cv-pipeline.md](01-cv-pipeline.md), [03 §4](03-opencv-wasm-workers.md), links to the 4.13.0 tutorial sources and `opencv_js.config.py`.
+* **Knowledge:** `knowledge/opencv-expert/`: [01-cv-pipeline.md](01-cv-pipeline.md), [03 §4](03-opencv-wasm-workers.md), links to the 4.13.0 tutorial sources and `opencv_js.config.py`.
 * **Model:** `sonnet`. The API is fully documented in the research. The work is careful implementation and tuning.
 * **Deliverable:** `public/js/cv-pipeline.js` (pure functions `initMats`, `processFrame`, `freeMats`), a parameter table, and a short "how the pipeline works" section for the report.
 
@@ -127,14 +127,14 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
 * **Personality:** cautious systems engineer. Assumes everything leaks or hangs until proven otherwise. Measures in milliseconds and megabytes.
 * **Role:** runs OpenCV.js inside a classic Web Worker, owns loading/initialisation, the message protocol, back-pressure, the watchdog and Wasm memory safety.
 * **Agent-specific skills:**
-  * OpenCV.js loading: `var Module = { onRuntimeInitialized }` before `importScripts`, `cv instanceof Promise` unwrap, `ready`/`fatal` messages, UMD worker branch.
+  * OpenCV.js loading: `var Module = { onRuntimeInitialized }` before `importScripts`, readiness via `onRuntimeInitialized` (never `await cv`, a self-resolving thenable), `ready`/`fatal` messages, UMD worker branch.
   * Single-file vs `--disable_single_file` builds. Knows threads/SIMD builds need COOP/COEP and are **not** needed.
   * Wasm heap facts: 128 MB initial, 1 GB max, growth allowed. Heap never shrinks.
   * Transferables (`ArrayBuffer`), `DataCloneError` avoidance, `cv.exceptionFromPtr` for C++ exceptions.
   * Watchdog (5 s) → `terminate()` → recreate. Performance budgeting (ms per frame, effective fps).
-  * CSP interaction: `wasm-unsafe-eval`, and whether `unsafe-eval` is truly required (**Verify** task).
+  * CSP interaction: `'wasm-unsafe-eval'` plus `'unsafe-eval'`, which opencv.js 4.13.0 requires (verified 2026-12-03).
 * **Shared skills:** SK-01, SK-02, SK-03, SK-04, SK-05, SK-09, SK-10.
-* **Knowledge:** `knowledge/wasm-worker/`: [03-opencv-wasm-workers.md](03-opencv-wasm-workers.md), [06 §2–3, §5](06-troubleshooting.md), MDN Web Workers / Transferable objects links, webassembly.org security model.
+* **Knowledge:** `knowledge/wasm-worker-expert/`: [03-opencv-wasm-workers.md](03-opencv-wasm-workers.md), [06 §2–3, §5](06-troubleshooting.md), MDN Web Workers / Transferable objects links, webassembly.org security model.
 * **Model:** `opus`. Concurrency and memory bugs are the riskiest part of the build.
 * **Deliverable:** `public/js/cv-worker.js`, `public/js/detector.js` (main-thread wrapper with watchdog), memory soak-test result.
 
@@ -151,7 +151,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Quota: `navigator.storage.estimate()`, `persist()` only after a user action, `QuotaExceededError` → prune oldest. Per-origin and private-mode caveats.
   * "Delete all data" via `indexedDB.deleteDatabase`.
 * **Shared skills:** SK-01, SK-02, SK-03, SK-07, SK-09.
-* **Knowledge:** `knowledge/indexeddb/`: [04-indexeddb-storage.md](04-indexeddb-storage.md), [06 §4](06-troubleshooting.md), MDN IndexedDB and storage-quota links, Chrome DevTools IndexedDB guide.
+* **Knowledge:** `knowledge/indexeddb-expert/`: [04-indexeddb-storage.md](04-indexeddb-storage.md), [06 §4](06-troubleshooting.md), MDN IndexedDB and storage-quota links, Chrome DevTools IndexedDB guide.
 * **Model:** `sonnet`. Well-specified API with known pitfalls already documented.
 * **Deliverable:** `public/js/db.js` (`openDB`, `saveEvent`, `listEvents`, `getSnapshotURL`, `deleteEvent`, `pruneOlderThan`, `pruneOldest`, `getSetting`, `setSetting`, `deleteEverything`, `storageReport`).
 
@@ -166,7 +166,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Frame grabbing: `drawImage` → `getImageData` at processing size, `willReadFrequently`, `requestVideoFrameCallback` with `setTimeout` fallback, one frame in flight.
   * Snapshot capture: frame + boxes → `canvas.toBlob('image/jpeg', 0.8)` handed to Ines.
 * **Shared skills:** SK-01, SK-02, SK-03, SK-05, SK-06, SK-08, SK-09.
-* **Knowledge:** `knowledge/media/`: [02-webcam-capture.md](02-webcam-capture.md), [06 §1](06-troubleshooting.md), [07](07-privacy-responsible-design.md), MDN getUserMedia / MediaStreamTrack / Secure Contexts / Permissions-Policy links.
+* **Knowledge:** `knowledge/webcam-media-expert/`: [02-webcam-capture.md](02-webcam-capture.md), [06 §1](06-troubleshooting.md), [07](07-privacy-responsible-design.md), MDN getUserMedia / MediaStreamTrack / Secure Contexts / Permissions-Policy links.
 * **Model:** `sonnet`.
 * **Deliverable:** `public/js/webcam.js` (`startCamera`, `stopCamera`, `grabFrame`, `captureSnapshot`).
 
@@ -181,7 +181,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Settings controls mapped to the parameter table in [01 §4](01-cv-pipeline.md).
   * Performance HUD (detector ms/frame, fps) behind a "Debug" toggle.
 * **Shared skills:** SK-01, SK-02, SK-03, SK-05, SK-06, SK-07, SK-08.
-* **Knowledge:** `knowledge/ui/`: [README](README.md) architecture, [01 §4](01-cv-pipeline.md), [04 §5–7](04-indexeddb-storage.md), [07 §2](07-privacy-responsible-design.md), Axel's wireframes.
+* **Knowledge:** `knowledge/ui-designer/`: [README](README.md) architecture, [01 §4](01-cv-pipeline.md), [04 §5–7](04-indexeddb-storage.md), [07 §2](07-privacy-responsible-design.md), Axel's wireframes.
 * **Model:** `sonnet`.
 * **Deliverable:** `public/index.html`, `public/css/app.css`, `public/js/app.js`, `public/js/ui-*.js`.
 
@@ -196,9 +196,9 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Honest-scope messaging and the shared-computer warning.
   * Usability test script (5 tasks) for the exam demo.
 * **Shared skills:** SK-01, SK-02, SK-06, SK-08.
-* **Knowledge:** `knowledge/ux-a11y/`: [07-privacy-responsible-design.md](07-privacy-responsible-design.md), [02 §1](02-webcam-capture.md), [04 §9](04-indexeddb-storage.md), WCAG 2.2 quick reference.
+* **Knowledge:** `knowledge/ux-accessibility-designer/`: [07-privacy-responsible-design.md](07-privacy-responsible-design.md), [02 §1](02-webcam-capture.md), [04 §9](04-indexeddb-storage.md), WCAG 2.2 quick reference.
 * **Model:** `sonnet`.
-* **Deliverable:** `knowledge/ux-a11y/flows.md`, `copy.md` (all strings), wireframes, accessibility audit report.
+* **Deliverable:** `knowledge/ux-accessibility-designer/flows.md`, `copy.md` (all strings), wireframes, accessibility audit report.
 
 ### 7 · Quinn, QA / testing expert
 
@@ -213,9 +213,9 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Privacy test: Network panel shows **zero** requests after load; `grep` for `fetch|XMLHttpRequest|WebSocket|sendBeacon`; CSP violations = 0.
   * Optional automation with Playwright (headless Chromium + fake camera).
 * **Shared skills:** SK-01, SK-02, SK-04, SK-05, SK-06, SK-07, SK-08, SK-09, SK-10.
-* **Knowledge:** `knowledge/qa/`: [06-troubleshooting.md](06-troubleshooting.md), checklists from [02](02-webcam-capture.md), [05 §7](05-netlify-deployment.md), [07 §5](07-privacy-responsible-design.md), test results log.
+* **Knowledge:** `knowledge/qa-tester/`: [06-troubleshooting.md](06-troubleshooting.md), checklists from [02](02-webcam-capture.md), [05 §7](05-netlify-deployment.md), [07 §5](07-privacy-responsible-design.md), test results log.
 * **Model:** `sonnet`. Broad but systematic. Escalate a stubborn leak to Wren (`opus`).
-* **Deliverable:** `tests/` folder, `knowledge/qa/test-plan.md`, `test-results.md` (only results actually observed in a browser).
+* **Deliverable:** `tests/` folder, `knowledge/qa-tester/test-plan.md`, `test-results.md` (only results actually observed in a browser).
 
 ### 8 · Nora, Netlify deployment & documentation expert
 
@@ -228,7 +228,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Post-deploy checklist ([05 §7](05-netlify-deployment.md)).
   * Documentation: project README, report sections, source list, screenshots captions. Keeps the Sourced / Design choice / Verify labels.
 * **Shared skills:** SK-01, SK-02, SK-03, SK-10.
-* **Knowledge:** `knowledge/deploy-docs/`: [05-netlify-deployment.md](05-netlify-deployment.md), [README](README.md), Netlify docs links, report template.
+* **Knowledge:** `knowledge/netlify-docs-expert/`: [05-netlify-deployment.md](05-netlify-deployment.md), [README](README.md), Netlify docs links, report template.
 * **Model:** `haiku`. Mostly templated config and writing from existing content. Juno reviews before publish.
 * **Deliverable:** `netlify.toml`, `public/_headers`, live URL, `README.md`, `docs/report.md`.
 
@@ -243,7 +243,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Constraint audit: flags any agent, skill or task implying a backend, API, key, upload or CDN.
   * Drift check: when a `docs/` file changes, lists the agents/skills that must be updated.
 * **Shared skills:** SK-01, SK-02, SK-11.
-* **Knowledge:** `knowledge/meta/`: this roster, all `docs/`, the generated agent and skill files, audit log.
+* **Knowledge:** `knowledge/meta-agent/`: this roster, all `docs/`, the generated agent and skill files, audit log.
 * **Model:** `opus`. Runs rarely (team creation, then at milestones), so its higher cost is small and it needs whole-system judgement.
 * **Does not:** write app code or override Juno's task decisions. It recommends, Juno decides.
 
@@ -276,7 +276,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
 | `public/js/db.js` | Ines | Quinn |
 | `public/js/webcam.js` | Camila | Axel, Quinn |
 | `public/index.html`, `css/app.css`, `js/app.js`, `js/ui-*.js` | Uma | Axel, Juno |
-| `knowledge/ux-a11y/copy.md` (all UI strings) | Axel | Uma |
+| `knowledge/ux-accessibility-designer/copy.md` (all UI strings) | Axel | Uma |
 | `public/vendor/opencv-4.13.0/` | Wren | Nora |
 | `netlify.toml`, `public/_headers` | Nora | Wren, Quinn |
 | `tests/**` | Quinn | Juno |
@@ -309,20 +309,21 @@ Phase 6  Nora      README + report · Milo final consistency audit · Juno relea
 
 ```
 knowledge/
-├── shared/           README.md, 07-privacy, this roster (read by every agent)
-├── orchestrator/     task board, decision log, rubric
-├── opencv/           01, 03 §4, tutorial source links
-├── wasm-worker/      03, 06 §2–3/§5
-├── indexeddb/        04, 06 §4
-├── media/            02, 06 §1
-├── ui/               architecture, settings table, wireframes
-├── ux-a11y/          07, flows.md, copy.md, a11y audit
-├── qa/               06, all checklists, test-plan.md, test-results.md
-├── deploy-docs/      05, report template
-└── meta/             agent/skill specs, audit log
+├── shared/                     README.md: reading list for every agent
+├── orchestrator/               docs/, examples/, task-board.md, decision-log.md
+├── opencv-expert/              docs/, examples/ (pipeline, MOG2, contours, Mat cleanup)
+├── wasm-worker-expert/         docs/, examples/ (loading, worker, transfer, memory)
+├── indexeddb-expert/           docs/, examples/ (versions, Blobs, transactions, recovery)
+├── webcam-media-expert/        docs/, examples/ (getUserMedia, permissions, lifecycle)
+├── ui-designer/                docs/, examples/
+├── ux-accessibility-designer/  docs/, examples/, copy.md, flows.md (later)
+├── qa-tester/                  docs/, examples/, test-results.md
+├── netlify-docs-expert/        docs/, examples/ (netlify.toml, _headers)
+└── meta-agent/                 docs/, examples/, audit-log.md
 ```
 
-Each folder holds **links or copies of the relevant `docs/` sections**, not new facts. New facts are added to `docs/` first (with a source), then propagated by Milo.
+Each agent folder has **`docs/`**: reference notes distilled from official documentation, each with source links. It also has **`examples/`**: two or three small, practical examples, each marked with whether and how it was tested. Agents read their folder before answering and prefer it over memory. New facts are added to `docs/` (project research) or the agent's `docs/` notes with a source, and Milo keeps them consistent.
+
 
 ## 8. Agents deliberately not included
 

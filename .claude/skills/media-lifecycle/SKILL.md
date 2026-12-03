@@ -17,7 +17,7 @@ Source: `docs/02-webcam-capture.md` (MDN getUserMedia, MediaStreamTrack.stop, Se
 5. Add an `ended` listener on every video track → stop with reason `ended`.
 6. `video.srcObject = stream; video.muted = true; video.playsInline = true; await video.play();`
 
-## Error → message (copy owned by Axel in `knowledge/ux-a11y/copy.md`)
+## Error → message (copy owned by Axel in `knowledge/ux-accessibility-designer/copy.md`)
 
 | `err.name` | Meaning | Recovery |
 |---|---|---|

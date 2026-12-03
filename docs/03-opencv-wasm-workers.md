@@ -54,6 +54,8 @@ and, because in 4.x `cv` may be a Promise:
 > *"The promise-typed `cv` object should be unwrap with `await` operator."*
 > `cv = (cv instanceof Promise) ? await cv : cv;`
 
+**Verified 2026-12-03 (Chromium 158, official 4.13.0 file): this pattern does not work as written.** After the script loads, `cv instanceof Promise` is `false`; `cv` is the Emscripten Module with a `then` method (a *thenable*) and `cv.Mat` is still undefined, so the line skips the wait. `await cv` never settles, because the thenable resolves to itself. Wait with `Module.onRuntimeInitialized` (set before the script loads) or `new Promise(r => cv.then(() => r()))`. See `knowledge/opencv-expert/docs/loading-and-init.md`.
+
 The build's UMD wrapper ([make_umd.py](https://github.com/opencv/opencv/blob/4.13.0/modules/js/src/make_umd.py)) explicitly supports workers: `else if (typeof importScripts === 'function') { // Web worker  root.cv = factory(); }`, and the factory returns `cv(Module)`. So the same file works in a classic worker via `importScripts`.
 
 Phases: **download** (several MB) → **decode base64 + compile Wasm** → **instantiate + run static constructors** → `onRuntimeInitialized`. The page should show a loading status throughout and only enable **Start** when the worker reports `ready`.
@@ -77,7 +79,7 @@ From the tutorial:
 2. **Per-frame Mats in `try { … } finally { m.delete(); }`** so an exception cannot leak them.
 3. **Free everything on Stop** (`freeMats()`), and guard with `mat.isDeleted()` to avoid double-delete errors.
 4. In 4.13.0, `helpers.js` registers `Symbol.dispose` on `cv.Mat`, so environments that support explicit resource management can write `using m = new cv.Mat();` ([helpers.js](https://github.com/opencv/opencv/blob/4.13.0/modules/js/src/helpers.js)). `try/finally` is the portable option.
-5. **Leak test:** watch the worker's memory in Chrome's Task Manager / DevTools over 5 minutes. It must plateau (see [06](06-troubleshooting.md)). A simple in-code check is a counter of live Mats: increment on create, decrement on delete, log every 100 frames. *(Whether `cv.HEAPU8` is exposed depends on the Emscripten export settings of the build. Treat it as optional.)*
+5. **Leak test:** watch the worker's memory in Chrome's Task Manager / DevTools over 5 minutes. It must plateau (see [06](06-troubleshooting.md)). A simple in-code check is a counter of live Mats: increment on create, decrement on delete, log every 100 frames. `cv.HEAPU8.length` (the Wasm heap size) **is** exposed in the official 4.13.0 build (verified); log it every N frames. Measured example: `knowledge/opencv-expert/examples/03-mat-cleanup/`.
 
 ## 5. Running the CV work in a Web Worker
 
@@ -117,8 +119,7 @@ try {
 
 (async () => {
   try {
-    if (cv instanceof Promise) self.cv = await cv;  // pattern from the official tutorial
-    else await runtimeReady;
+    if (!cv.Mat) await runtimeReady;   // never `await cv`: in 4.13.0 it is a self-resolving thenable and hangs
     ready = true;
     // getBuildInformation() is exported (core_bindings.cpp); its first lines name the version
     postMessage({ type: 'ready', build: cv.getBuildInformation().split('\n').slice(0, 3).join(' ') });

@@ -32,6 +32,6 @@ public/
 - `importScripts` paths resolve relative to the **worker script's** URL.
 - Modern evergreen-browser JS is fine (async/await, optional chaining, `??`). No transpiling.
 - Use `const`/`let`, small pure functions, JSDoc on exported functions. No global state outside module scope except in the worker.
-- UI strings come from `knowledge/ux-a11y/copy.md` (owned by Axel).
+- UI strings come from `knowledge/ux-accessibility-designer/copy.md` (owned by Axel).
 - Test locally with `cd public && python3 -m http.server 8080` → `http://localhost:8080` (a secure context). Never `file://`.
 - Edit only files you own. For someone else's file, describe the change in your HANDOFF.

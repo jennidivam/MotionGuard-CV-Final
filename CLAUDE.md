@@ -22,11 +22,27 @@ CLAUDE.md                  this file
 docs/                      research (01–07), expert-roster.md, later report.md
 .claude/agents/            10 project subagents (00-orchestrator … 09-meta-agent)
 .claude/skills/<name>/     12 shared skills (SKILL.md each)
-knowledge/<area>/          per-agent reading lists and working notes
+knowledge/<agent-name>/    per-agent knowledge: README index, docs/ (sourced notes), examples/ (tested)
 public/                    the deployed site (created during the build phase)
 tests/                     QA tests
 netlify.toml               static deploy config (publish = "public")
 ```
+
+## Knowledge first (every agent, every task)
+
+Each agent owns `knowledge/<agent-name>/` (folder name = the subagent `name`):
+
+```
+knowledge/<agent-name>/README.md    index: what each note covers, test status of each example
+knowledge/<agent-name>/docs/        reference notes from official documentation, with source links
+knowledge/<agent-name>/examples/    2–3 small, correct, runnable examples with a "Test status" line
+```
+
+**Before answering, every agent reads its README, then the relevant `docs/` notes and `examples/`, and prefers them over its own memory.** If a note disagrees with memory, the note wins (cite it). If a note is missing, wrong or outdated, the agent says so in its HANDOFF; the orchestrator assigns the fix. `knowledge/shared/README.md` holds links every agent uses. The OpenCV.js examples need the official `opencv.js` downloaded locally (it is git-ignored); see `knowledge/opencv-expert/README.md`.
+
+Verified facts that override older text anywhere (2026-12-03, Chromium 158):
+- opencv.js 4.13.0 needs CSP `script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'` (Embind uses `new Function`).
+- `cv` is a self-resolving thenable: wait with `Module.onRuntimeInitialized` or `cv.then(() => resolve())`; **never `await cv`** (hangs). `cv.HEAPU8.length` gives the Wasm heap size.
 
 ## The team
 
@@ -38,8 +54,8 @@ netlify.toml               static deploy config (publish = "public")
 | `indexeddb-expert` | **Ines** | sonnet | Local event library | `public/js/db.js` |
 | `webcam-media-expert` | **Camila** | sonnet | Camera permission, stream lifecycle, frame grab, snapshots | `public/js/webcam.js` |
 | `ui-designer` | **Uma** | sonnet | HTML/CSS/JS interface and integration | `public/index.html`, `public/css/app.css`, `public/js/app.js`, `public/js/ui-*.js` |
-| `ux-accessibility-designer` | **Axel** | sonnet | Flows, all UI copy, WCAG 2.2 AA | `knowledge/ux-a11y/` |
-| `qa-tester` | **Quinn** | sonnet | Test plans, test runs, release verdict | `tests/`, `knowledge/qa/` |
+| `ux-accessibility-designer` | **Axel** | sonnet | Flows, all UI copy, WCAG 2.2 AA | `knowledge/ux-accessibility-designer/` |
+| `qa-tester` | **Quinn** | sonnet | Test plans, test runs, release verdict | `tests/`, `knowledge/qa-tester/` |
 | `netlify-docs-expert` | **Nora** | haiku | Netlify config/deploy, README, report | `netlify.toml`, `public/_headers`, `README.md`, `docs/report.md` |
 | `meta-agent` | **Milo** | opus | Creates and audits agents and skills | `.claude/agents/`, `.claude/skills/` |
 
@@ -119,4 +135,4 @@ The orchestrator (Juno) is the **only** agent that delegates. It:
 
 - Local run: `cd public && python3 -m http.server 8080`, then open `http://localhost:8080` (a secure context, so the camera works). Never use `file://`.
 - Commit messages: imperative mood, say which agent/task produced the change (e.g. `T-012 indexeddb-expert: add v2 migration`).
-- New facts go into `docs/` first, with a source link. `knowledge/` holds links and working notes.
+- Project-wide research goes into `docs/`; agent-specific reference notes and examples go into `knowledge/<agent-name>/`. Always with a source link, and examples only marked Passed after they were run.
