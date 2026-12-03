@@ -80,6 +80,7 @@ export const COPY = {
     cameraOnLong: 'Camera ON, detecting motion locally',
     demoOn: 'Demo mode (no camera)',
     privacyBadge: 'Processed on this device. Nothing is uploaded.',
+    privacyShort: 'On-device only',
     titlePrefix: '● ',
   },
 
@@ -89,6 +90,8 @@ export const COPY = {
     watching: 'Watching',
     detected: 'Motion detected',
     warmup: 'Learning the scene…',
+    // Short values shown after the label: "Motion: Detected".
+    values: { idle: 'Idle', watching: 'Watching', detected: 'Detected', warmup: 'Learning the scene…' },
     eventCounter: 'Events this session',
     eventCounterTotal: 'Saved events',
   },
@@ -164,6 +167,7 @@ export const COPY = {
     loadMore: 'Show older events',
     eventLabel: 'Motion at {time}',
     thumbAlt: 'Motion at {time}, {count} region(s)',
+    deleteLabel: 'Delete event from {time}',
     noSnapshot: 'No snapshot saved',
     noSnapshotAlt: 'No snapshot for the event at {time}',
     detailsTime: 'Time',

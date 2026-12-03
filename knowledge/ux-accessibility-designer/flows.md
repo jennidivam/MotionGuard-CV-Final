@@ -81,6 +81,6 @@ Alert vs status: **alert** = the user cannot do what they just asked (camera fai
 | Tab / Shift+Tab | Order: skip link, nav, notice, Start/Stop/Demo, video + zone controls, settings, library | |
 | Esc | Stop camera while on (and not in a dialog; in a dialog Esc closes the dialog only) | Extra to the Stop button, never the only way |
 | Enter / Space | Activate buttons | Native `<button>` only |
-| Focus Zone | Pointer drag is the only way to draw it; keyboard users get `buttons.clearZone` and the note `settings.roi.keyboardNote` | *(Verify)* a keyboard alternative (arrow-key nudging) is optional follow-up, WCAG 2.5.7 needs a non-drag alternative for dragging: file as an open item |
+| Focus Zone | Drag on the picture, or (non-drag alternative, WCAG 2.5.7) the `<select id="roi-preset">` of presets: whole picture, center, left/right/top/bottom half, plus `custom` while a drawn zone matches no preset. Changing it sets the normalized roi, saves it, redraws the overlay and announces `status.zonePreset` (or `status.zoneCleared` for whole picture). Select stays focused; no announcement on load or sync. `buttons.clearZone` remains. Keyboard note: `settings.roi.keyboardNote`. | Built by Uma (T-302 follow-up); *Verify* in browser |
 
 No other shortcuts (avoids clashing with screen readers).
