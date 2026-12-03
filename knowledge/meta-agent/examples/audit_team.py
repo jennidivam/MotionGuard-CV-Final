@@ -10,15 +10,16 @@ Checks (rules from https://code.claude.com/docs/en/sub-agents and /skills, plus 
             only the orchestrator has the Agent tool; every preloaded skill exists and can be preloaded
   skills  - SKILL.md parses; name matches folder; description present; under 500 lines; preloaded by >=1 agent
   CLAUDE.md - team table lists the same agent names and models as the files
+  docs/agent-brains.md - model column matches every agent file
 """
 import pathlib, re, sys
 import yaml
 
-EXPECTED_MODELS = {  # Design choice: from docs/expert-roster.md
-    'orchestrator': 'opus', 'opencv-expert': 'sonnet', 'wasm-worker-expert': 'opus',
+EXPECTED_MODELS = {  # Design choice: from docs/agent-brains.md (also checked against that table below)
+    'orchestrator': 'fable', 'opencv-expert': 'fable', 'wasm-worker-expert': 'fable',
     'indexeddb-expert': 'sonnet', 'webcam-media-expert': 'sonnet', 'ui-designer': 'sonnet',
     'ux-accessibility-designer': 'sonnet', 'qa-tester': 'sonnet', 'netlify-docs-expert': 'haiku',
-    'meta-agent': 'opus',
+    'meta-agent': 'sonnet',
 }
 DELEGATOR = 'orchestrator'
 VALID_MODELS = {'sonnet', 'opus', 'haiku', 'fable', 'inherit'}
@@ -156,6 +157,18 @@ def main(root):
         if s not in preloaded: warn(f'skill "{s}" is not preloaded by any agent (unused?)')
     for c, names in colors.items():
         if len(names) > 1: warn(f'color "{c}" shared by {", ".join(names)} (hard to tell apart in the UI)')
+
+    # ---- docs/agent-brains.md table ----
+    ab = root / 'docs' / 'agent-brains.md'
+    if ab.exists():
+        brows = dict(re.findall(r'^\|\s*`([a-z0-9-]+)`\s*\|\s*\*\*[^|]+\*\*\s*\|\s*`(\w+)`', ab.read_text(), re.M))
+        for n, d in agents.items():
+            if n not in brows: err(f'docs/agent-brains.md has no row for "{n}"')
+            elif brows[n] != d.get('model'): err(f'docs/agent-brains.md says {n} uses {brows[n]}, file says {d.get("model")}')
+        for n in brows:
+            if n not in agents: err(f'docs/agent-brains.md lists "{n}" but there is no such agent file')
+    else:
+        warn('docs/agent-brains.md not found')
 
     # ---- CLAUDE.md team table ----
     cm = root / 'CLAUDE.md'

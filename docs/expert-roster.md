@@ -10,16 +10,16 @@ This roster defines the AI expert agents that design, build, test and ship Motio
 
 | # | Agent | Name | Role (one line) | Model | Knowledge folder |
 |---|---|---|---|---|---|
-| 0 | **Orchestrator** *(required)* | **Juno** | Plans the work, assigns tasks, enforces contracts and constraints, integrates the result | `opus` (Claude Opus 5.5) | `knowledge/orchestrator/` |
-| 1 | **OpenCV.js expert** *(required)* | **Iris** | Designs and tunes the motion-detection pipeline in OpenCV.js 4.13.0 | `sonnet` (Claude Sonnet 5.5) | `knowledge/opencv-expert/` |
-| 2 | **WebAssembly & Web Worker expert** *(required)* | **Wren** | Loads OpenCV.js/Wasm in a worker, owns threading, messaging and memory safety | `opus` (Claude Opus 5.5) | `knowledge/wasm-worker-expert/` |
+| 0 | **Orchestrator** *(required)* | **Juno** | Plans the work, assigns tasks, enforces contracts and constraints, integrates the result | `fable` (Claude Fable 5.2) | `knowledge/orchestrator/` |
+| 1 | **OpenCV.js expert** *(required)* | **Iris** | Designs and tunes the motion-detection pipeline in OpenCV.js 4.13.0 | `fable` (Claude Fable 5.2) | `knowledge/opencv-expert/` |
+| 2 | **WebAssembly & Web Worker expert** *(required)* | **Wren** | Loads OpenCV.js/Wasm in a worker, owns threading, messaging and memory safety | `fable` (Claude Fable 5.2) | `knowledge/wasm-worker-expert/` |
 | 3 | **IndexedDB expert** *(required)* | **Ines** | Owns the versioned local event library: schema, migrations, transactions, quota | `sonnet` (Claude Sonnet 5.5) | `knowledge/indexeddb-expert/` |
 | 4 | Webcam & browser-media expert | **Camila** | Owns camera permission, stream lifecycle, frame capture and Stop | `sonnet` (Claude Sonnet 5.5) | `knowledge/webcam-media-expert/` |
 | 5 | Front-end / UI designer | **Uma** | Builds the HTML/CSS/JS interface: preview, overlay, controls, event library | `sonnet` (Claude Sonnet 5.5) | `knowledge/ui-designer/` |
 | 6 | UX & accessibility designer | **Axel** | Designs consent, status and error flows, and makes everything WCAG 2.2 AA | `sonnet` (Claude Sonnet 5.5) | `knowledge/ux-accessibility-designer/` |
 | 7 | QA / testing expert | **Quinn** | Writes and runs test plans, finds leaks, regressions and privacy violations | `sonnet` (Claude Sonnet 5.5) | `knowledge/qa-tester/` |
 | 8 | Netlify deployment & documentation expert | **Nora** | Ships the static site with correct headers and writes README/report docs | `haiku` (Claude Haiku 5.5) | `knowledge/netlify-docs-expert/` |
-| 9 | Meta-agent *(team builder & reviewer)* | **Milo** | Creates and audits the agent specs, keeps the team consistent and lean | `opus` (Claude Opus 5.5) | `knowledge/meta-agent/` |
+| 9 | Meta-agent *(team builder & reviewer)* | **Milo** | Creates and audits the agent specs, keeps the team consistent and lean | `sonnet` (Claude Sonnet 5.5) | `knowledge/meta-agent/` |
 
 **10 agents:** 4 required + 5 supporting + 1 meta-agent.
 
@@ -27,13 +27,15 @@ This roster defines the AI expert agents that design, build, test and ship Motio
 
 ## 2. Model selection rationale
 
+Updated 2026-12-03; the authoritative table is [agent-brains.md](agent-brains.md).
+
 | Model | Used by | Why |
 |---|---|---|
-| **Opus** (most capable) | Juno, Wren, Milo | Work that crosses every module or has subtle failure modes: planning and integration (Juno). Concurrency, Wasm memory and worker hangs (Wren; the hardest bugs in the project, see [03](03-opencv-wasm-workers.md), [06](06-troubleshooting.md)). Auditing the whole team for contradictions (Milo; runs rarely, so cost is low) |
-| **Sonnet** (balanced) | Iris, Ines, Camila, Uma, Axel, Quinn | Focused implementation and review against well-documented web APIs, where the research already pins down the API details. Fast enough to iterate on code |
-| **Haiku** (fast, low cost) | Nora | Mostly templated work: `netlify.toml`/`_headers`, checklists, README and report formatting from content the other agents produce |
+| **Fable** (most capable in Claude Code) | Juno, Iris, Wren | Planning and integration across the team (Juno); the computer-vision core (Iris) and Wasm/worker concurrency and memory (Wren), where the hardest bugs live (see [03](03-opencv-wasm-workers.md), [06](06-troubleshooting.md)) |
+| **Sonnet** (strong engineering) | Ines, Camila, Uma, Axel, Quinn, Milo | Focused implementation, testing, design review and agent auditing against well-documented APIs and fixed contracts |
+| **Haiku** (fast, low cost) | Nora | Templated config and docs built from verified content |
 
-Upgrade rule: if an agent fails the same task twice, the Orchestrator may re-run that task on `opus`. Never downgrade Wren below `sonnet`.
+Upgrade rule: if a `sonnet` or `haiku` agent fails the same task twice, the Orchestrator re-runs it on `opus` or pairs it with a `fable` reviewer. Never downgrade Wren or Iris below `opus`.
 
 ---
 
@@ -104,7 +106,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Escalation: routes a failing task to a second expert or upgrades it to `opus`.
 * **Shared skills:** SK-01, SK-02, SK-03, SK-07, SK-11.
 * **Knowledge:** `knowledge/orchestrator/`: `docs/README.md`, this roster, the course rubric, decision log, task board.
-* **Model:** `opus`. Integration across 9 specialists needs the strongest reasoning.
+* **Model:** `fable`. Integration across 9 specialists needs the strongest reasoning (see [agent-brains.md](agent-brains.md)).
 * **Hands off to:** everyone. **Receives from:** everyone, especially Quinn's test reports.
 
 ### 1 · Iris, OpenCV.js expert *(required)*
@@ -119,7 +121,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Produces a "debug view" mode (gray / diff / mask) for the exam demo.
 * **Shared skills:** SK-01, SK-02, SK-03, SK-04, SK-05, SK-09.
 * **Knowledge:** `knowledge/opencv-expert/`: [01-cv-pipeline.md](01-cv-pipeline.md), [03 §4](03-opencv-wasm-workers.md), links to the 4.13.0 tutorial sources and `opencv_js.config.py`.
-* **Model:** `sonnet`. The API is fully documented in the research. The work is careful implementation and tuning.
+* **Model:** `fable`. The computer-vision core: subtle numeric, tuning and Mat-memory bugs affect the whole product (see [agent-brains.md](agent-brains.md)).
 * **Deliverable:** `public/js/cv-pipeline.js` (pure functions `initMats`, `processFrame`, `freeMats`), a parameter table, and a short "how the pipeline works" section for the report.
 
 ### 2 · Wren, WebAssembly & Web Worker expert *(required)*
@@ -135,7 +137,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * CSP interaction: `'wasm-unsafe-eval'` plus `'unsafe-eval'`, which opencv.js 4.13.0 requires (verified 2026-12-03).
 * **Shared skills:** SK-01, SK-02, SK-03, SK-04, SK-05, SK-09, SK-10.
 * **Knowledge:** `knowledge/wasm-worker-expert/`: [03-opencv-wasm-workers.md](03-opencv-wasm-workers.md), [06 §2–3, §5](06-troubleshooting.md), MDN Web Workers / Transferable objects links, webassembly.org security model.
-* **Model:** `opus`. Concurrency and memory bugs are the riskiest part of the build.
+* **Model:** `fable`. Concurrency and memory bugs are the riskiest part of the build.
 * **Deliverable:** `public/js/cv-worker.js`, `public/js/detector.js` (main-thread wrapper with watchdog), memory soak-test result.
 
 ### 3 · Ines, IndexedDB expert *(required)*
@@ -214,7 +216,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Optional automation with Playwright (headless Chromium + fake camera).
 * **Shared skills:** SK-01, SK-02, SK-04, SK-05, SK-06, SK-07, SK-08, SK-09, SK-10.
 * **Knowledge:** `knowledge/qa-tester/`: [06-troubleshooting.md](06-troubleshooting.md), checklists from [02](02-webcam-capture.md), [05 §7](05-netlify-deployment.md), [07 §5](07-privacy-responsible-design.md), test results log.
-* **Model:** `sonnet`. Broad but systematic. Escalate a stubborn leak to Wren (`opus`).
+* **Model:** `sonnet`. Broad but systematic. Escalate a stubborn leak to Wren (`fable`).
 * **Deliverable:** `tests/` folder, `knowledge/qa-tester/test-plan.md`, `test-results.md` (only results actually observed in a browser).
 
 ### 8 · Nora, Netlify deployment & documentation expert
@@ -244,7 +246,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
   * Drift check: when a `docs/` file changes, lists the agents/skills that must be updated.
 * **Shared skills:** SK-01, SK-02, SK-11.
 * **Knowledge:** `knowledge/meta-agent/`: this roster, all `docs/`, the generated agent and skill files, audit log.
-* **Model:** `opus`. Runs rarely (team creation, then at milestones), so its higher cost is small and it needs whole-system judgement.
+* **Model:** `sonnet`. Structured authoring and auditing against the documented format, backed by `audit_team.py`.
 * **Does not:** write app code or override Juno's task decisions. It recommends, Juno decides.
 
 ---
@@ -338,4 +340,4 @@ Each agent folder has **`docs/`**: reference notes distilled from official docum
 
 ## Sources
 
-All agent responsibilities and skills derive from the research in this folder: [README](README.md), [01](01-cv-pipeline.md), [02](02-webcam-capture.md), [03](03-opencv-wasm-workers.md), [04](04-indexeddb-storage.md), [05](05-netlify-deployment.md), [06](06-troubleshooting.md), [07](07-privacy-responsible-design.md). Model names follow the current Claude family (Opus 5.5, Sonnet 5.5, Haiku 5.5) using the `opus` / `sonnet` / `haiku` aliases accepted by Claude Code agent files.
+All agent responsibilities and skills derive from the research in this folder: [README](README.md), [01](01-cv-pipeline.md), [02](02-webcam-capture.md), [03](03-opencv-wasm-workers.md), [04](04-indexeddb-storage.md), [05](05-netlify-deployment.md), [06](06-troubleshooting.md), [07](07-privacy-responsible-design.md). Model names follow the current Claude family (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5) using the `fable` / `opus` / `sonnet` / `haiku` aliases accepted by Claude Code agent files.

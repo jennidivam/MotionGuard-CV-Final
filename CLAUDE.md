@@ -46,18 +46,20 @@ Verified facts that override older text anywhere (2026-12-03, Chromium 158):
 
 ## The team
 
+Models, the reason for each choice and full personalities: [`docs/agent-brains.md`](docs/agent-brains.md).
+
 | Subagent (`name`) | Persona | Model | Role | Owns |
 |---|---|---|---|---|
-| `orchestrator` | **Juno** | opus | Plans, delegates, enforces contracts, integrates | `knowledge/orchestrator/` |
-| `opencv-expert` | **Iris** | sonnet | Motion-detection pipeline in OpenCV.js 4.13.0 | `public/js/cv-pipeline.js` |
-| `wasm-worker-expert` | **Wren** | opus | Wasm loading, worker protocol, memory, watchdog | `public/js/cv-worker.js`, `public/js/detector.js`, `public/vendor/opencv-4.13.0/` |
+| `orchestrator` | **Juno** | fable | Plans, delegates, enforces contracts, integrates | `knowledge/orchestrator/` |
+| `opencv-expert` | **Iris** | fable | Motion-detection pipeline in OpenCV.js 4.13.0 | `public/js/cv-pipeline.js` |
+| `wasm-worker-expert` | **Wren** | fable | Wasm loading, worker protocol, memory, watchdog | `public/js/cv-worker.js`, `public/js/detector.js`, `public/vendor/opencv-4.13.0/` |
 | `indexeddb-expert` | **Ines** | sonnet | Local event library | `public/js/db.js` |
 | `webcam-media-expert` | **Camila** | sonnet | Camera permission, stream lifecycle, frame grab, snapshots | `public/js/webcam.js` |
 | `ui-designer` | **Uma** | sonnet | HTML/CSS/JS interface and integration | `public/index.html`, `public/css/app.css`, `public/js/app.js`, `public/js/ui-*.js` |
 | `ux-accessibility-designer` | **Axel** | sonnet | Flows, all UI copy, WCAG 2.2 AA | `knowledge/ux-accessibility-designer/` |
 | `qa-tester` | **Quinn** | sonnet | Test plans, test runs, release verdict | `tests/`, `knowledge/qa-tester/` |
 | `netlify-docs-expert` | **Nora** | haiku | Netlify config/deploy, README, report | `netlify.toml`, `public/_headers`, `README.md`, `docs/report.md` |
-| `meta-agent` | **Milo** | opus | Creates and audits agents and skills | `.claude/agents/`, `.claude/skills/` |
+| `meta-agent` | **Milo** | sonnet | Creates and audits agents and skills | `.claude/agents/`, `.claude/skills/` |
 
 The four required agents are the orchestrator, OpenCV.js expert, WebAssembly/Web Worker expert and IndexedDB expert. The rest support them. There are deliberately **no** backend, database-server, cloud or ML-training agents (see `docs/expert-roster.md` §8).
 
@@ -90,7 +92,7 @@ The orchestrator (Juno) is the **only** agent that delegates. It:
 4. **Owns the contracts.** The worker protocol (§5.1 of the roster) and the IndexedDB event record (§5.2) are frozen. Changes are proposed in a HANDOFF, decided by the orchestrator, recorded in `knowledge/orchestrator/decision-log.md`, propagated to skills by the meta-agent, and re-briefed to every affected agent.
 5. **Reviews every HANDOFF**: owned files only, no privacy violation, real evidence or "Not run".
 6. **Routes requests, bugs and questions.** Specialists' requests become new TASKs for the owning agent. QA bugs go back to the file owner. Questions for the user are asked by the orchestrator, because subagents cannot ask the user.
-7. **Escalates**: a task that fails twice is re-run on `opus` or paired with a reviewer.
+7. **Escalates**: a `sonnet`/`haiku` task that fails twice is re-run on `opus` or paired with a `fable` reviewer (Wren or Iris).
 8. **Guards outward-facing actions**: production deploys, pushes and data deletion only with the user's explicit approval.
 9. **Declares done** only when the checklists in `docs/02`, `docs/05` §7 and `docs/07` §5 pass on the live URL, the memory soak plateaus, and there are zero network requests after load.
 
