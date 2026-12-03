@@ -54,21 +54,39 @@ Skills are reusable instruction packs (one folder each under `.claude/skills/<sk
 | **SK-09** | `devtools-debugging` | Network (no off-origin requests), Application → IndexedDB, Sources → worker threads, Task Manager, Performance with GC, heap snapshot comparison | [06](06-troubleshooting.md) | Quinn, Wren, Ines, Camila, Iris |
 | **SK-10** | `static-deploy-headers` | `netlify.toml` + `public/_headers`, CSP incl. `wasm-unsafe-eval`, `Permissions-Policy: camera=(self)`, `application/wasm`, immutable versioned `/vendor/`, deploy checklist | [05](05-netlify-deployment.md) | Nora, Wren, Quinn |
 | **SK-11** | `agent-spec-authoring` | How to write an agent file: name, persona, role, inputs/outputs, skills, knowledge folder, model, escalation; how to audit for overlap | this file | Milo, Juno |
+| **SK-12** | `handoff-protocol` | TASK brief and HANDOFF report formats; all work routes through the orchestrator | [`CLAUDE.md`](../CLAUDE.md) | **All agents** |
 
 ### Skill matrix
 
-| Agent | SK-01 | SK-02 | SK-03 | SK-04 | SK-05 | SK-06 | SK-07 | SK-08 | SK-09 | SK-10 | SK-11 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Juno | ● | ● | ● | | | | ● | | | | ● |
-| Iris | ● | ● | ● | ● | ● | | | | ● | | |
-| Wren | ● | ● | ● | ● | ● | | | | ● | ● | |
-| Ines | ● | ● | ● | | | | ● | | ● | | |
-| Camila | ● | ● | ● | | ● | ● | | ● | ● | | |
-| Uma | ● | ● | ● | | ● | ● | ● | ● | | | |
-| Axel | ● | ● | | | | ● | | ● | | | |
-| Quinn | ● | ● | | ● | ● | ● | ● | ● | ● | ● | |
-| Nora | ● | ● | ● | | | | | | | ● | |
-| Milo | ● | ● | | | | | | | | | ● |
+| Agent | SK-01 | SK-02 | SK-03 | SK-04 | SK-05 | SK-06 | SK-07 | SK-08 | SK-09 | SK-10 | SK-11 | SK-12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Juno | ● | ● | ● | | ● | | ● | | | | ● | ● |
+| Iris | ● | ● | ● | ● | ● | | | | ● | | | ● |
+| Wren | ● | ● | ● | ● | ● | | | | ● | ● | | ● |
+| Ines | ● | ● | ● | | | | ● | | ● | | | ● |
+| Camila | ● | ● | ● | | ● | ● | | ● | ● | | | ● |
+| Uma | ● | ● | ● | | ● | ● | ● | ● | | | | ● |
+| Axel | ● | ● | | | | ● | | ● | | | | ● |
+| Quinn | ● | ● | | ● | ● | ● | ● | ● | ● | ● | | ● |
+| Nora | ● | ● | ● | | | | | | | ● | | ● |
+| Milo | ● | ● | | | | | | | | | ● | ● |
+
+### Implementation in Claude Code
+
+| Agent | Subagent `name` | File |
+|---|---|---|
+| Juno | `orchestrator` | `.claude/agents/00-orchestrator.md` |
+| Iris | `opencv-expert` | `.claude/agents/01-opencv-expert.md` |
+| Wren | `wasm-worker-expert` | `.claude/agents/02-wasm-worker-expert.md` |
+| Ines | `indexeddb-expert` | `.claude/agents/03-indexeddb-expert.md` |
+| Camila | `webcam-media-expert` | `.claude/agents/04-webcam-media-expert.md` |
+| Uma | `ui-designer` | `.claude/agents/05-ui-designer.md` |
+| Axel | `ux-accessibility-designer` | `.claude/agents/06-ux-accessibility-designer.md` |
+| Quinn | `qa-tester` | `.claude/agents/07-qa-tester.md` |
+| Nora | `netlify-docs-expert` | `.claude/agents/08-netlify-docs-expert.md` |
+| Milo | `meta-agent` | `.claude/agents/09-meta-agent.md` |
+
+Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents through each agent's `skills:` frontmatter list (preloaded at startup). Only the orchestrator has the `Agent` tool. Operating rules are in [`CLAUDE.md`](../CLAUDE.md).
 
 ---
 
@@ -218,7 +236,7 @@ Skills are reusable instruction packs (one folder each under `.claude/skills/<sk
 
 * **Personality:** dry-witted editor and "team architect". Hunts duplication and gaps. Asks "who owns this?" until every file has exactly one owner.
 * **Role:** generates the agent spec files from this roster, audits them for overlap, missing ownership and constraint violations, and proposes roster changes when the project changes.
-* **Why useful:** with 9 working agents and 11 shared skills, inconsistencies creep in, e.g. two agents both editing `app.js`, or a skill quoting an outdated API. Milo checks that the specs, skills and knowledge folders stay in sync with `docs/`.
+* **Why useful:** with 9 working agents and 12 shared skills, inconsistencies creep in, e.g. two agents both editing `app.js`, or a skill quoting an outdated API. Milo checks that the specs, skills and knowledge folders stay in sync with `docs/`.
 * **Agent-specific skills:**
   * Generate `.claude/agents/<nn>-<role>.md` and `.claude/skills/<skill>/SKILL.md` from this roster.
   * Ownership audit (one owner per file, §5.3). Skill-matrix audit (every skill used ≥ 2 agents or justified).

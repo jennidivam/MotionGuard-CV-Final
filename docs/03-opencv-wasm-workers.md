@@ -93,7 +93,7 @@ Because `cv.imshow` and `cv.VideoCapture` need `document` ([helpers.js](https://
 
 | Main thread (UI) | Worker (`cv-worker.js`) |
 |---|---|
-| Buttons, status, camera on/off | `importScripts('vendor/opencv-4.13.0/opencv.js')` |
+| Buttons, status, camera on/off | `importScripts('../vendor/opencv-4.13.0/opencv.js', 'cv-pipeline.js')` |
 | `<video>` → canvas → `ImageData` | `cv.matFromImageData` → pipeline → boxes |
 | Draw boxes on an overlay `<canvas>` | Returns `{boxes, ratio, ms}` (tiny JSON) |
 | Event logic + snapshot + IndexedDB | Owns and frees all Mats |
@@ -110,7 +110,7 @@ var Module = {                                      // must exist BEFORE importS
 let ready = false;
 
 try {
-  importScripts('vendor/opencv-4.13.0/opencv.js');
+  importScripts('../vendor/opencv-4.13.0/opencv.js', 'cv-pipeline.js'); // relative to js/cv-worker.js
 } catch (e) {
   postMessage({ type: 'fatal', stage: 'load', message: String(e) });
 }
