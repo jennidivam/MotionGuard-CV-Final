@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Clean page</title></head>
+<body>
+  <p>Loads same-origin files only, then does all work locally.</p>
+  <script src="app.js"></script>
+  <script>
+    // Local-only work after load: a worker computes something, nothing is sent anywhere.
+    const w = new Worker('worker-local.js');
+    w.onmessage = (e) => { document.body.dataset.result = e.data; };
+    w.postMessage(21);
+  </script>
+</body></html>

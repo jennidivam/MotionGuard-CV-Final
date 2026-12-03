@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Leaky page</title></head>
+<body>
+  <p>Deliberately broken: sends data after load, once from the page and once from a worker.</p>
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        // Same-origin request after load: forbidden for MotionGuard (no data leaves after load).
+        fetch('/collect?event=motion', { method: 'POST', body: 'snapshot' }).catch(() => {});
+        // Off-origin request from a worker: forbidden always.
+        new Worker('worker-leak.js');
+      }, 300);
+    });
+  </script>
+</body></html>

@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Late beacon page</title></head>
+<body>
+  <p>Deliberately broken: an innocent-looking same-origin GET (tracking pixel) 2 s after load.</p>
+  <script>
+    window.addEventListener('load', () => setTimeout(() => { new Image().src = '/pixel.gif?motion=1'; }, 2000));
+  </script>
+</body></html>

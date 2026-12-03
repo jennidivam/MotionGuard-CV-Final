@@ -1,0 +1,37 @@
+# MotionGuard: static site, no build step. Copy to the repository root.
+# Docs: https://docs.netlify.com/build/configure-builds/file-based-configuration/
+#       https://docs.netlify.com/manage/routing/headers/
+
+[build]
+  publish = "public"      # only files in this folder are deployed
+  # no `command` key: plain HTML/CSS/JS, nothing to build
+
+# Every page: lock down capabilities and network reach.
+# 'unsafe-eval' is REQUIRED by the prebuilt opencv.js 4.13.0 (Embind uses new Function);
+# verified 2026-12-03 in Chromium 158; see docs/03-csp-opencv-finding.md.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+
+# Versioned vendor folder (opencv-4.13.0): safe to cache for a year.
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Only relevant if a separate .wasm file is ever shipped (the default opencv.js embeds it).
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+
+# App code changes every deploy: always revalidate.
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

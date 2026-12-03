@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>IndexedDB fixture</title></head>
+<body>
+  <p id="status" role="status">Seeding…</p>
+  <script>
+    // Stand-in for db.js: creates the MotionGuard v1 schema (docs/04 §2) and saves one event + JPEG snapshot
+    // in ONE transaction, the way saveEvent() must.
+    const req = indexedDB.open('motionguard', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      const events = db.createObjectStore('events', { keyPath: 'id', autoIncrement: true });
+      events.createIndex('by_startedAt', 'startedAt');
+      db.createObjectStore('snapshots', { keyPath: 'eventId' });
+      db.createObjectStore('settings', { keyPath: 'key' });
+    };
+    req.onsuccess = async () => {
+      const db = req.result;
+      const canvas = new OffscreenCanvas(64, 48);
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#c00'; ctx.fillRect(8, 8, 20, 20);
+      const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });   // Blob BEFORE the transaction
+
+      const tx = db.transaction(['events', 'snapshots'], 'readwrite');
+      const add = tx.objectStore('events').add({
+        startedAt: Date.now(), endedAt: Date.now() + 1500, peakRatio: 0.12, boxCount: 1,
+        boxes: [{ x: 8, y: 8, w: 20, h: 20 }], frameSize: { w: 64, h: 48 }, hasSnapshot: true,
+      });
+      add.onsuccess = () => tx.objectStore('snapshots').put({ eventId: add.result, blob, width: 64, height: 48, bytes: blob.size });
+      tx.oncomplete = () => { document.getElementById('status').textContent = 'Seeded'; db.close(); };
+      tx.onabort = () => { document.getElementById('status').textContent = 'Seed failed: ' + tx.error; };
+    };
+  </script>
+</body>
+</html>
