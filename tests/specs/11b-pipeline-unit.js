@@ -86,8 +86,8 @@ module.exports = {
 
       // 11 Mat cleanup (pipeline level): 600 frames incl. method switches, size change, ROI change
       const leak = await ev((S) => {
-        QA.free();
-        const snap = () => ({ ...QA.stats(), heap: QA.heapBytes() });
+        QA.free(); QA.instrument();
+        const snap = () => ({ ...QA.stats(), heap: QA.heapBytes(), bal: QA.balance() });
         const s0 = (QA.process(QA.still(), S), snap());
         const marks = [];
         for (let i = 0; i < 600; i++) {
@@ -103,6 +103,8 @@ module.exports = {
         return { s0, marks, sizeBefore, sizeAfter, afterFree: snap() };
       }, S);
       ok('liveMats constant over 600 frames (diff/mog2/ROI switching)', leak.marks.every((m) => m.liveMats === leak.s0.liveMats), JSON.stringify([leak.s0.liveMats, ...leak.marks.map(m => m.liveMats)]));
+      ok('independent Mat/MatVector/MOG2 accounting: live objects identical after each 100 frames (no per-frame leak)', leak.marks.every((m) => m.bal.live === leak.s0.bal.live), JSON.stringify([leak.s0.bal, ...leak.marks.map((m) => m.bal)]));
+      ok('independent accounting: after freeMats() every created object was deleted (live 0)', leak.afterFree.bal.live === 0, JSON.stringify(leak.afterFree.bal));
       ok('frameMats (per-frame objects) is 0 after every frame', leak.marks.every((m) => m.frameMats === 0) && leak.sizeAfter.frameMats === 0);
       ok('Wasm heap flat across the 600 frames (no growth after the first 100)', leak.marks.slice(1).every((m) => m.heap === leak.marks[0].heap), JSON.stringify(leak.marks.map((m) => m.heap)));
       ok('size change keeps liveMats the same (old Mats freed)', leak.sizeAfter.liveMats === leak.sizeBefore, JSON.stringify([leak.sizeBefore, leak.sizeAfter]));

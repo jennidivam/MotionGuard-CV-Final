@@ -34,6 +34,21 @@
       // `cv` is a self-resolving thenable: never `await cv` (hangs); use then()/onRuntimeInitialized.
       if (typeof cv.then === 'function') cv.then(() => done()); else cv.onRuntimeInitialized = done;
     }),
+    // Independent Mat accounting (pipelineStats() only knows the long-lived Mats): count constructions, MatVector.get() results and
+    // delete() calls of tracked (`new` / get()) cv.Mat / cv.MatVector / cv.BackgroundSubtractorMOG2. live = created - deleted.
+    instrument() {
+      if (QA._bal) return;
+      const bal = QA._bal = { created: 0, deleted: 0 }; const tracked = new WeakSet();   // kernel from getStructuringElement() is not tracked (not built with `new`)
+      for (const name of ['Mat', 'MatVector', 'BackgroundSubtractorMOG2']) {
+        const Orig = cv[name]; if (!Orig) continue;
+        cv[name] = new Proxy(Orig, { construct(t, args, nt) { bal.created++; const o = Reflect.construct(t, args, nt); tracked.add(o); return o; } });
+        const del = Orig.prototype.delete;
+        Orig.prototype.delete = function () { if (tracked.has(this) && !this.isDeleted()) bal.deleted++; return del.call(this); };
+      }
+      const get = cv.MatVector.prototype.get;           // returns a NEW Mat that the caller must delete
+      cv.MatVector.prototype.get = function (i) { bal.created++; const m = get.call(this, i); tracked.add(m); return m; };
+    },
+    balance() { return { ...QA._bal, live: QA._bal.created - QA._bal.deleted }; },
     build: () => cv.getBuildInformation(),
     heapBytes: () => cv.HEAPU8.length,
     stats: () => pipelineStats(),

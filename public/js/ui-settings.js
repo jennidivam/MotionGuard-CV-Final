@@ -1,6 +1,25 @@
 // Settings: defaults, validation, mapping to pipeline settings, and the settings panel. Owner: Uma.
 import { COPY } from './copy.js';
 
+/** Focus Zone presets (normalized rects). Order = order in the select. */
+export const ZONE_PRESETS = {
+  center: { x: 0.25, y: 0.25, w: 0.5, h: 0.5 },
+  left: { x: 0, y: 0, w: 0.5, h: 1 },
+  right: { x: 0.5, y: 0, w: 0.5, h: 1 },
+  top: { x: 0, y: 0, w: 1, h: 0.5 },
+  bottom: { x: 0, y: 0.5, w: 1, h: 0.5 },
+};
+
+/** Which preset key matches roi (within 0.005), 'full' for null, else 'custom'. */
+export function presetFor(roi) {
+  if (!roi) return 'full';
+  const near = (a, b) => Math.abs(a - b) <= 0.005;
+  for (const [k, r] of Object.entries(ZONE_PRESETS)) {
+    if (near(roi.x, r.x) && near(roi.y, r.y) && near(roi.w, r.w) && near(roi.h, r.h)) return k;
+  }
+  return 'custom';
+}
+
 export const DEFAULTS = {
   sensitivity: 80, minAreaPct: 0.5, cooldownSec: 10, triggerFrames: 3, method: 'diff',
   roi: null, saveSnapshots: true, stopWhenHidden: true, procWidth: 320, fpsCap: 12,
@@ -87,14 +106,15 @@ export function createSettingsPanel(container, settings, onChange) {
     input.addEventListener('input', () => {
       const v = Number(input.value);
       out.textContent = fmt(key, v);
+      input.setAttribute('aria-valuetext', out.textContent);
       onChange(key, v, false);
     });
     input.addEventListener('change', () => onChange(key, Number(input.value), true));
     head.append(label, out);
     wrap.append(head, input, help(`help-${key}`, copy.help));
     if (key === 'sensitivity') {
-      // MOG2 ignores sensitivity: show why, using COPY.settings.method.help until Axel adds a dedicated string.
-      const note = help('note-sensitivity-mog2', COPY.settings.method.help);
+      // MOG2 ignores sensitivity: show why.
+      const note = help('note-sensitivity-mog2', COPY.settings.sensitivity.mog2Note ?? COPY.settings.method.help);
       note.hidden = true;
       note.classList.add('hint-strong');
       wrap.append(note);
@@ -157,6 +177,7 @@ export function createSettingsPanel(container, settings, onChange) {
     for (const key of Object.keys(RANGES)) {
       controls[key].value = s[key];
       outs[key].textContent = fmt(key, s[key]);
+      controls[key].setAttribute('aria-valuetext', outs[key].textContent);
     }
     controls.method.value = s.method;
     syncMethod(s.method);

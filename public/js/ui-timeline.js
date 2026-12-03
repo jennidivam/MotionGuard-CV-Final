@@ -92,6 +92,9 @@ export function createTimeline({ getConn, db, onDelete, onCount }) {
     del.type = 'button';
     del.className = 'btn small danger-outline';
     del.textContent = COPY.buttons.deleteEvent;
+    del.setAttribute('aria-label', COPY.timeline.deleteLabel
+      ? fmt(COPY.timeline.deleteLabel, { time: formatTime(ev.startedAt) })
+      : `${COPY.buttons.deleteEvent} ${eventLabel(ev)}`);
     del.addEventListener('click', () => requestDelete(ev.id));
     body.append(t, meta, del);
     li.append(thumb, body);

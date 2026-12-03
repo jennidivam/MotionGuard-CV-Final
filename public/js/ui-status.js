@@ -19,10 +19,28 @@ export function createStatusUI() {
   const baseTitle = COPY.app.title;
   let toastTimer = 0;
 
-  /** Polite announcement. Clear first so the same text twice is read twice. */
-  function say(text) {
+  // Status queue: each message stays ~700 ms so a quick follow-up ("Event saved") does not overwrite
+  // the one before it ("Camera off."). Nothing is written while an alert is showing (WCAG 4.1.3).
+  const queue = [];
+  let showing = false;
+  function pump() {
+    const text = queue.shift();
+    if (text === undefined) { showing = false; return; }
+    showing = true;
     statusEl.textContent = '';
-    setTimeout(() => { statusEl.textContent = text; }, 60);
+    setTimeout(() => {
+      statusEl.textContent = text;
+      setTimeout(pump, 700);
+    }, 60);
+  }
+  /** @param {string} text @param {{replace?:boolean}} [opts] replace = drop queued stale messages first */
+  function say(text, { replace = false } = {}) {
+    if (replace) queue.length = 0;
+    if (errorEl.childElementCount > 0 || bannerAlert.childElementCount > 0) return;
+    if (queue[queue.length - 1] === text) return;
+    if (queue.length >= 3) queue.splice(0, queue.length - 2); // never fall far behind real time
+    queue.push(text);
+    if (!showing) pump();
   }
 
   function clearError() { errorEl.replaceChildren(); }
@@ -132,10 +150,8 @@ export function createStatusUI() {
   function setMotion(state) {
     if (motionEl.dataset.state === state && motionText.textContent) return;
     motionEl.dataset.state = state;
-    motionText.textContent = state === 'detected' ? COPY.motion.detected
-      : state === 'watching' ? COPY.motion.watching
-      : state === 'warmup' ? COPY.motion.warmup
-      : COPY.motion.idle;
+    const fallback = { detected: COPY.motion.detected, watching: COPY.motion.watching, warmup: COPY.motion.warmup, idle: COPY.motion.idle };
+    motionText.textContent = COPY.motion.values?.[state] ?? fallback[state];
   }
 
   return { say, showError, clearError, banner, toast, setIndicator, setMotion };

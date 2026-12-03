@@ -22,7 +22,8 @@ export function copyAt(path) {
  */
 export function applyCopy(root = document) {
   for (const el of root.querySelectorAll('[data-copy]')) {
-    const v = el.dataset.copy.startsWith('extra:') ? EXTRA[el.dataset.copy.slice(6)] : copyAt(el.dataset.copy);
+    let v = el.dataset.copy.startsWith('extra:') ? EXTRA[el.dataset.copy.slice(6)] : copyAt(el.dataset.copy);
+    if (typeof v !== 'string' && el.dataset.copyFallback) v = copyAt(el.dataset.copyFallback);
     if (typeof v === 'string') el.textContent = v;
   }
   for (const el of root.querySelectorAll('[data-copy-label]')) {

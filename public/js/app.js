@@ -1,6 +1,6 @@
 // MotionGuard app: wires webcam/demo -> detector (worker) -> overlay + event recorder -> IndexedDB. Owner: Uma.
 // Privacy: no network calls; the camera is only requested from the Start Camera click.
-import { COPY, cameraError, storageError } from './copy.js';
+import { COPY, cameraError, storageError, fmt } from './copy.js';
 import * as db from './db.js';
 import { createDetector } from './detector.js';
 import {
@@ -8,7 +8,7 @@ import {
 } from './webcam.js';
 import { startDemo, stopDemo } from './demo-source.js';
 import { createEventRecorder, saveEventWithRetry } from './event-recorder.js';
-import { DEFAULTS, sanitize, toPipelineSettings, createSettingsPanel } from './ui-settings.js';
+import { DEFAULTS, ZONE_PRESETS, presetFor, sanitize, toPipelineSettings, createSettingsPanel } from './ui-settings.js';
 import { createOverlay } from './ui-overlay.js';
 import { createStatusUI } from './ui-status.js';
 import { createTimeline } from './ui-timeline.js';
@@ -38,7 +38,7 @@ const recorder = createEventRecorder();
 const overlay = createOverlay({
   video,
   canvas: $('overlay'),
-  onZone(roi) { settings.roi = roi; saveSetting('roi', roi); showZone(); ui.say(COPY.status.zoneSet); },
+  onZone(roi) { settings.roi = roi; saveSetting('roi', roi); showZone(); ui.say(COPY.status.zoneSet, { replace: true }); },
 });
 
 // ---------------------------------------------------------------- storage
@@ -69,7 +69,27 @@ const panel = createSettingsPanel($('settings-body'), settings, (key, value, com
   if (commit) saveSetting(key, value);
 });
 
+const presetSel = $('roi-preset');
+for (const k of ['full', ...Object.keys(ZONE_PRESETS), 'custom']) {
+  const o = document.createElement('option');
+  o.value = k;
+  o.textContent = COPY.settings.roi.presets[k];
+  if (k === 'custom') o.hidden = true;
+  presetSel.append(o);
+}
+presetSel.addEventListener('change', () => {
+  const k = presetSel.value;
+  if (k === 'custom') return;
+  settings.roi = k === 'full' ? null : { ...ZONE_PRESETS[k] };
+  saveSetting('roi', settings.roi);
+  showZone();
+  ui.say(k === 'full' ? COPY.status.zoneCleared : fmt(COPY.status.zonePreset, { name: COPY.settings.roi.presets[k] }), { replace: true });
+});
+
 function showZone() {
+  const key = presetFor(settings.roi);
+  presetSel.querySelector('option[value="custom"]').hidden = key !== 'custom';
+  presetSel.value = key;
   overlay.setRoi(settings.roi);
   $('zone-state').textContent = settings.roi ? COPY.settings.roi.active : COPY.settings.roi.none;
   $('btn-clear-zone').setAttribute('aria-disabled', settings.roi ? 'false' : 'true');
@@ -79,7 +99,7 @@ $('btn-clear-zone').addEventListener('click', () => {
   settings.roi = null;
   saveSetting('roi', null);
   showZone();
-  ui.say(COPY.status.zoneCleared);
+  ui.say(COPY.status.zoneCleared, { replace: true });
 });
 
 function applySettingsToUI() {
@@ -99,7 +119,11 @@ const detector = createDetector({
     ui.say(COPY.status.ready);
   },
   onResult: handleResult,
-  onError(e) { console.warn('detector error', e); },
+  onError(e) {
+    console.warn('detector error', e);
+    if (e.code === 'aborted') ui.say(COPY.status.workerRestarting);
+    else if (e.code === 'start-failed') ui.showError({ message: COPY.errors.detectorFailed });
+  },
   onFatal(f) {
     detectorFailed = true;
     $('load-progress').hidden = true;
@@ -192,6 +216,7 @@ function setIdleUI() {
   const ok = detectorReady && !detectorFailed;
   for (const b of [btnStart, btnDemo]) b.setAttribute('aria-disabled', ok ? 'false' : 'true');
   $('stage-empty').hidden = false;
+  $('notice').hidden = false;
   overlay.setEditable(false);
 }
 
@@ -223,6 +248,7 @@ async function startSession(kind) {
     session.cancelLoop = frameLoop(video, tickFrame, settings.fpsCap);
     $('stage-empty').hidden = true;
     overlay.setEditable(true);
+    $('notice').hidden = true;
     btnStart.hidden = true;
     btnDemo.hidden = true;
     btnStop.hidden = false;
@@ -265,7 +291,7 @@ function stopSession(reason) {
   setIdleUI();
   if (reason === 'hidden') ui.say(COPY.status.stoppedHidden);
   else if (reason === 'ended') { /* trackEnded alert is shown by the caller */ }
-  else if (reason !== 'fatal') ui.say(kind === 'demo' ? COPY.status.demoOff : COPY.status.cameraOff);
+  else if (reason !== 'fatal') ui.say(kind === 'demo' ? COPY.status.demoOff : COPY.status.cameraOff, { replace: true });
   if (reason === 'user') btnStart.focus();
 }
 

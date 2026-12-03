@@ -22,7 +22,7 @@ async function startServer(port) {
     if (!port) throw new Error('no free port in 8261-8269');
   }
   if (port < PORT_MIN || port > PORT_MAX) throw new Error(`port ${port} outside 8261-8269`);
-  const child = spawn('python3', ['-I', path.join(ROOT, 'scripts', 'serve-local.py'), String(port)], {
+  const child = spawn('python3', ['-I', path.join(ROOT, 'scripts', 'serve-local.py'), String(port), ...(process.env.MG_ROOT ? ['--root', process.env.MG_ROOT] : [])], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
