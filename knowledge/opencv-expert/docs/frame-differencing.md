@@ -9,11 +9,11 @@
 ## Idea
 Motion = pixels that differ from a reference. Two references:
 1. **Previous frame** (`alpha = 1`): diff_t = |I_t − I_{t−1}|. Very reactive; a moving object shows as two "edges" (leading and trailing); a person who stops disappears immediately.
-2. **Running average** `B ← (1−α)·B + α·I` (`α ≈ 0.02–0.1`): adapts to slow lighting change; a moving object leaves a short "ghost trail" because B still contains its old position. Since `accumulateWeighted` is not in the JS build, use `cv.addWeighted(bg, 1-α, blur, α, 0, bg)` on an 8-bit Mat (rounding is fine for motion; use `CV_32F` if you need exact averages).
+2. **Running average** `B ← (1−α)·B + α·I` (`α ≈ 0.02–0.1`): adapts to slow lighting change; a moving object leaves a short "ghost trail" because B still contains its old position. Since `accumulateWeighted` is not in the JS build, use `cv.addWeighted(bg, 1-α, blur, α, 0, bg)`. **Keep `bg` in `CV_32F`** (`blur.convertTo(blurF, cv.CV_32F)`, threshold the float diff, `convertTo(mask, cv.CV_8U)`): on an 8-bit Mat the update is rounded every frame, so a change smaller than 0.5/α gray levels (10 at α 0.05) is never absorbed and shows as permanent motion at low thresholds. `public/js/cv-pipeline.js` does this (measured in [`../tuning-notes.md`](../tuning-notes.md)); example 01 still uses the simpler 8-bit form.
 
 ## Pipeline (one frame)
 ```
-RGBA ImageData → matFromImageData → cvtColor(RGBA2GRAY) → GaussianBlur(k×k, k odd, e.g. 21)
+RGBA ImageData → matFromImageData → cvtColor(RGBA2GRAY) → GaussianBlur(k×k, k odd; 11 at 320 px wide, see ../tuning-notes.md)
    → first frame: bg = blur.clone()  (warm-up, no detection)
    → absdiff(blur, bg, diff) → addWeighted(bg,1-α,blur,α,0,bg)
    → threshold(diff, mask, T, 255, THRESH_BINARY)  → morphology → contours → boxes

@@ -1,13 +1,18 @@
 /* MotionGuard · cv-pipeline.js · motion-detection pipeline (OpenCV.js 4.13.0)
  * Owner: Iris (opencv-expert). Contract A in knowledge/orchestrator/build-brief.md.
  *
- * Classic script (no export, no DOM). Loaded by the worker with importScripts() AFTER opencv.js is
- * initialised. Defines four globals:
+ * Classic script (no export, no DOM). Loading it (importScripts) only defines four globals and touches
+ * nothing in `cv`, so it may be loaded before the OpenCV runtime is ready. The FUNCTIONS, however, must
+ * only be called after the runtime is initialised (Module.onRuntimeInitialized / cv.then).
  *
  *   initMats(width, height)            allocate the long-lived objects for this processing size
  *   processFrame(imageData, settings)  → { boxes:[{x,y,w,h}], ratio, warmup }
  *   freeMats()                         delete everything (idempotent)
  *   pipelineStats()                    → { liveMats, frameMats }
+ *
+ * processFrame() initialises by itself when initMats() was not called (or failed) or when the frame
+ * size differs from the current one. The worker relies on this lazy re-init; the first such frame
+ * is a warm-up frame.
  *
  * What one frame goes through (method 'diff'):
  *   RGBA frame → gray (1 channel) → Gaussian blur (noise gone, edges soft)
@@ -83,7 +88,9 @@
     if (typeof e === 'number' && root.cv && typeof cv.exceptionFromPtr === 'function') {
       try { return new Error('OpenCV: ' + cv.exceptionFromPtr(e).msg); } catch (_) { /* fall through */ }
     }
-    return e instanceof Error ? e : new Error('cv-pipeline: ' + String(e));
+    if (e instanceof Error) return e;
+    var text = (e && typeof e === 'object' && (e.message || e.msg)) || String(e);
+    return new Error('cv-pipeline: ' + text);
   }
 
   function newMog2() { return new cv.BackgroundSubtractorMOG2(MOG2_HISTORY, MOG2_VAR_THRESHOLD, MOG2_SHADOWS); }
@@ -91,10 +98,12 @@
   /** Forget the learned background (both methods). The next frame(s) are warm-up. */
   function resetBackground() {
     bgSeeded = false;
+    var fed = mogFrames > 0;
     mogFrames = 0;
-    if (L) {
+    if (L && fed) {
       // MOG2 exposes only the constructor and apply() in this build, so "reset" = a fresh object.
       // This also releases the old model's memory when the user switches back to 'diff'.
+      // A model that was never fed is still fresh: 'diff'-mode guard resets must not churn it.
       var fresh = newMog2();
       if (L.mog2 && !L.mog2.isDeleted()) L.mog2.delete();
       L.mog2 = fresh;
@@ -246,7 +255,7 @@
     } catch (e) {
       throw toError(e);
     } finally {
-      if (contours) { contours.delete(); frameMats--; }
+      if (contours) { try { contours.delete(); } finally { frameMats--; } }
     }
   }
 
