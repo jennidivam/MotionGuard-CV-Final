@@ -30,9 +30,9 @@ export function createStatusUI() {
   /**
    * Blocking error (role=alert).
    * @param {{message:string, fix?:string[]}} info
-   * @param {{code?:string, reload?:boolean}} [opts] technical code goes into a <details>
+   * @param {{code?:string, reload?:boolean, retry?:Function}} [opts] technical code goes into a <details>
    */
-  function showError(info, { code, reload = false } = {}) {
+  function showError(info, { code, reload = false, retry = null } = {}) {
     const nodes = [];
     const p = document.createElement('p');
     p.textContent = info.message;
@@ -61,6 +61,14 @@ export function createStatusUI() {
       b.className = 'btn small';
       b.textContent = COPY.buttons.reload;
       b.addEventListener('click', () => location.reload());
+      nodes.push(b);
+    }
+    if (retry) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn small';
+      b.textContent = COPY.buttons.retry;
+      b.addEventListener('click', retry);
       nodes.push(b);
     }
     errorEl.replaceChildren();
