@@ -102,15 +102,34 @@ Then open **http://localhost:8080**.
 Tests are in [`tests/`](tests/) and use Playwright (preinstalled in this environment, no `npm install`):
 
 ```bash
-node tests/run-all.js            # every spec, about 4–5 minutes
+node tests/run-all.js            # every spec, about 5 minutes
+SOAK_SECONDS=600 node tests/specs/11-mat-soak.js   # optional 10-minute memory soak
+node tests/mutations.js          # checks that the specs catch 15 deliberate bugs
 node tests/run-all.js --skip 11  # without the 65-second memory soak
 ```
 
 Read [`tests/README.md`](tests/README.md) for the specs and their acceptance criteria. Specialists' per-task checks are recorded in [`docs/handoff-log.md`](docs/handoff-log.md).
 
-**QA results:** the release QA run is still in progress. The final table will be pasted here.
+**QA results.** These are from the release run on 2026-12-03: `STRICT=1 node tests/run-all.js`, headless Chromium 158, a fake camera and the demo scene. The headers came from the real `netlify.toml`, applied by `scripts/serve-local.py`.
 
-<!-- QA-RESULTS -->
+| # | Acceptance criterion | Spec | Result and observed evidence |
+|---|---|---|---|
+| 1 | Site opens in Chrome | 01 | PASS: 4 pages, 0 console errors, 0 CSP violations |
+| 2 | OpenCV.js / Wasm initialises | 02 | PASS: the worker reports `OpenCV.js 4.13.0`, loaded in about 0.4 s |
+| 3 | Camera permission only after Start | 03 | PASS: 0 `getUserMedia` calls before the click, in demo mode or after a reload; 1 after Start |
+| 4 | Motion draws boxes | 04 | PASS: overlay boxes drawn, the motion status reaches "detected", the overlay clears after Stop |
+| 5 | Sensitivity affects detection | 05 | PASS: on the same frames, sensitivity 80 gives boxes in 113 of 165 frames and sensitivity 10 gives 0 |
+| 6 | Events and snapshots saved in IndexedDB | 06 | PASS: raw IndexedDB read finds a JPEG Blob that decodes |
+| 7 | Data persists after refresh | 07 | PASS: event ids and the saved settings survive a reload |
+| 8 | Reset works | 08 | PASS: Cancel keeps the data; Confirm empties the database and the UI and restores the defaults |
+| 9 | Stop releases the camera | 09 | PASS: tracks `ended` and `srcObject` null, via the button, Esc, page navigation and demo mode |
+| 10 | UI stays responsive | 10 | PASS: 0 long tasks in the engine; in the app, 1 long task of 80 ms and a maximum frame gap of 66.7 ms (limits: under 100 ms and under 150 ms) |
+| 11 | Every `cv.Mat` is deleted | 11, 11b | PASS: `liveMats` 13 and heap 128 MB flat over a 65 s soak and 600 synthetic frames. **A 10-minute soak also passed**: 4,589 frames, `liveMats` 13 and heap 128 MB at every one of 303 samples |
+| 12 | Works as a static Netlify deploy | 12 | PASS: `netlify.toml` parses; 21 assets served with correct MIME types; served headers match the toml; 0 off-origin requests and 0 requests after load |
+| + | `db.js` unit (32 checks) | 13 | PASS: atomic save and rollback, `DataError` validation, same-millisecond paging, prune, a blocked delete, `versionchange`, quota exceeded |
+| + | Event recorder unit (26 checks) | 14 | PASS: start, end, cooldown, union box, retry |
+
+Result: **PASS 15 · FAIL 0 · PENDING 0**. To show the tests can catch real bugs, `node tests/mutations.js` breaks the code in 15 different ways in a copy and checks that the matching spec fails each time; the results are recorded in [`knowledge/qa-tester/test-results.md`](knowledge/qa-tester/test-results.md).
 
 ## Deploy to Netlify
 
@@ -165,7 +184,13 @@ The app was built by a team of AI subagents coordinated by an orchestrator agent
 - **MOG2** ignores the sensitivity, threshold, blur and alpha settings. The sensitivity slider is disabled in MOG2 mode.
 - The **illumination guard** re-learns the background when more than 60 % of the picture changes at once (for example, a light is switched on).
 - A Focus Zone smaller than 8 processing pixels on a side is ignored.
-- The ten-minute soak in the integrated app and the 20-cycle start/stop soak are not yet run (QA is in progress).
+- The 10-minute memory soak was run through the real worker with the demo scene. The 20-cycle start/stop soak with a real camera has not been run.
+- Not tested: the watchdog recovering from a hung worker in the integrated UI, and the camera error paths with real devices (permission denied, no camera, camera in use). The worker restart itself is tested at worker level.
+- Small objects can pass slightly below the minimum-area setting, because the area filter runs after dilation, which joins the fragments of one object (Design choice).
+- At very low sensitivity (below about 25) the demo scene produces no boxes.
+- There is no automatic retention period. Events are removed with per-event delete or Reset app data, and snapshots can be turned off.
+- The Netlify response headers on the live site have not been checked yet. Use the checks after every deploy above.
+- The "final exam guide" entry on the Resources page has no link, because the course has not published a public URL for it.
 - Snapshots and events belong to the browser profile. Anyone using that profile can open the event library.
 - `'unsafe-eval'` stays in the CSP because OpenCV.js needs it (see above).
 
