@@ -35,6 +35,7 @@ export function createTimeline({ getConn, db, onDelete, onCount }) {
   const urls = new Map();     // id -> object URL shown in a card
   const events = new Map();   // id -> event record
   let oldest = null;          // startedAt of the last loaded event (paging cursor)
+  let oldestId = null;        // id of that event (tie-break for same-millisecond events)
   let total = 0;
   let reviewUrl = null;
   let reviewEvent = null;
@@ -120,7 +121,7 @@ export function createTimeline({ getConn, db, onDelete, onCount }) {
     urls.clear();
     events.clear();
     list.replaceChildren();
-    oldest = null; total = 0;
+    oldest = null; oldestId = null; total = 0;
     moreBtn.hidden = true;
     syncEmpty();
   }
@@ -128,10 +129,13 @@ export function createTimeline({ getConn, db, onDelete, onCount }) {
   async function loadPage(first) {
     const conn = await getConn();
     if (!conn) { syncEmpty(); return; }
-    const rows = await db.listEvents(conn, { limit: PAGE + 1, before: first ? Infinity : oldest });
+    const rows = await db.listEvents(conn, { limit: PAGE + 1, before: first ? Infinity : oldest, beforeId: first ? undefined : oldestId });
     const shown = rows.slice(0, PAGE);
     for (const ev of shown) list.append(card(ev));
-    if (shown.length) oldest = shown[shown.length - 1].startedAt;
+    if (shown.length) {
+      const last = shown[shown.length - 1];
+      oldest = last.startedAt; oldestId = last.id;
+    }
     moreBtn.hidden = rows.length <= PAGE;
     total = await db.countEvents(conn);
     syncEmpty();

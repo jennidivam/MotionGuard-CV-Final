@@ -35,7 +35,7 @@ Load pattern: `settings = sanitize({ ...DEFAULTS, ...await db.getAllSettings(con
 - Hooks (register **before** `openDB()`, each returns an unsubscribe): `onBlocked(fn({phase:'open'|'delete'}))` (pending promise waits, is not rejected); `onVersionChange(fn({newVersion}))` (connection already closed → reload banner); `onClose(fn)` (unexpected close; next `openDB()` reopens).
 - `openDB()` (cached connection) → `IDBDatabase`.
 - `saveEvent(conn, meta, snapshot|null)` → new id. `snapshot` = `{blob,width,height}` (make the Blob first, e.g. `captureSnapshot`). Event + snapshot in **one** transaction; a failure on either rolls back both. Rejects with `DbError` code `DataError` (before any write) if `meta.startedAt` is not a finite number or `snapshot.blob` is not a `Blob`.
-- `listEvents(conn, {limit=50, before=Infinity})` newest first (next page: `before = last.startedAt`), `countEvents(conn)`, `getEvent(conn, id)`.
+- `listEvents(conn, {limit=50, before=Infinity, beforeId})` newest first, ties by id desc (next page: `before = last.startedAt, beforeId = last.id`; without `beforeId` only strictly older events), `countEvents(conn)`, `getEvent(conn, id)`.
 - `getSnapshotURL(conn, eventId)` → blob URL or `null` (caller revokes). `deleteEvent(conn, id)` (event + snapshot together).
 - `pruneOldest(conn, count)`, `pruneOlderThan(conn, days)` (`days` ≤ 0 or NaN = keep all).
 - `getSetting(conn, key, fallback)`, `setSetting(conn, key, value)`, `getAllSettings(conn)`.
