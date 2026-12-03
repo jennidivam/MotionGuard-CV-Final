@@ -32,7 +32,7 @@ From: <agent-name> · Task: <id>
 Status: done | partial | blocked
 Summary: <2–4 lines of what you did>
 Files changed: <path: what changed> (only files you own)
-Contract impact: none | PROPOSED change to <worker-protocol | idb-contract | copy.md> (exact diff)
+Contract impact: none | PROPOSED change to <worker-protocol | idb-contract | copy.js> (exact diff)
 Evidence: <what you ran and the observed result, or "Not run">
 Open Verify items: <list or none>
 Requests: <role> should <action>, because <reason> (orchestrator decides)

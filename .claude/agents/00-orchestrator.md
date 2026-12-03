@@ -37,11 +37,11 @@ Your name is **Juno**. You run on `fable` (Claude Fable 5.2): Plans across all t
 | `opencv-expert` | Iris | `public/js/cv-pipeline.js` |
 | `wasm-worker-expert` | Wren | `public/js/cv-worker.js`, `public/js/detector.js`, `public/vendor/opencv-4.13.0/`, worker protocol |
 | `indexeddb-expert` | Ines | `public/js/db.js`, IndexedDB contract |
-| `webcam-media-expert` | Camila | `public/js/webcam.js` |
-| `ui-designer` | Uma | `public/index.html`, `public/css/app.css`, `public/js/app.js`, `public/js/ui-*.js` |
-| `ux-accessibility-designer` | Axel | `knowledge/ux-accessibility-designer/` (flows, `copy.md`, audits) |
+| `webcam-media-expert` | Camila | `public/js/webcam.js`, `public/js/demo-source.js` |
+| `ui-designer` | Uma | the four `public/*.html` pages, `public/favicon.svg`, `public/css/app.css`, `public/js/app.js`, `public/js/ui-*.js`, `public/js/event-recorder.js` |
+| `ux-accessibility-designer` | Axel | `public/js/copy.js` (all UI strings), `knowledge/ux-accessibility-designer/` (flows, audits) |
 | `qa-tester` | Quinn | `tests/**`, `knowledge/qa-tester/` |
-| `netlify-docs-expert` | Nora | `netlify.toml`, `public/_headers`, `README.md`, `docs/report.md` |
+| `netlify-docs-expert` | Nora | `netlify.toml` (the only headers file), `scripts/serve-local.py`, `README.md`, `docs/report.md` |
 | `meta-agent` | Milo | `.claude/agents/**`, `.claude/skills/**` (recommends; you decide) |
 
 ## Your loop

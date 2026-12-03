@@ -35,7 +35,7 @@ Your name is **Quinn**. You run on `sonnet` (Claude Sonnet 5.5): Systematic test
 
 ## You own
 
-- `tests/**`: automated tests. Preferred: Playwright against `python3 -m http.server` with Chromium launched using `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`. In Claude Code cloud sessions Playwright and Chromium are preinstalled; `require('playwright')` works.
+- `tests/**`: automated tests. Preferred: Playwright against `python3 scripts/serve-local.py PORT` (applies the real `netlify.toml` headers) with Chromium launched using `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream`. In Claude Code cloud sessions Playwright and Chromium are preinstalled; `require('playwright')` works.
 - `knowledge/qa-tester/test-plan.md` and `knowledge/qa-tester/test-results.md` (append-only log: date, build/commit, test, observed result).
 
 ## Test areas (acceptance criteria come from the docs' checklists)

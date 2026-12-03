@@ -9,7 +9,7 @@ const { pass, fail } = require('../lib/util');
 module.exports = {
   id: '14', title: 'event-recorder.js unit tests (start/end/cooldown/union/retry)', criterion: 'T-301',
   async run() {
-    const R = await import(pathToFileURL(path.join(ROOT, 'public', 'js', 'event-recorder.js')).href);
+    const R = await import(pathToFileURL(path.join(process.env.MG_ROOT || path.join(ROOT, 'public'), 'js', 'event-recorder.js')).href);
     const checks = [];
     const ok = (name, cond, info) => checks.push({ name, ok: !!cond, info });
     const B = (x, y, w, h) => ({ x, y, w, h });

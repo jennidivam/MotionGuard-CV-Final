@@ -58,7 +58,7 @@ Models, the reason for each choice and full personalities: [`docs/agent-brains.m
 | `ui-designer` | **Uma** | sonnet | HTML/CSS/JS interface and integration | `public/index.html`, `public/css/app.css`, `public/js/app.js`, `public/js/ui-*.js` |
 | `ux-accessibility-designer` | **Axel** | sonnet | Flows, all UI copy, WCAG 2.2 AA | `knowledge/ux-accessibility-designer/` |
 | `qa-tester` | **Quinn** | sonnet | Test plans, test runs, release verdict | `tests/`, `knowledge/qa-tester/` |
-| `netlify-docs-expert` | **Nora** | haiku | Netlify config/deploy, README, report | `netlify.toml`, `public/_headers`, `README.md`, `docs/report.md` |
+| `netlify-docs-expert` | **Nora** | haiku | Netlify config/deploy, README, report | `netlify.toml`, `scripts/serve-local.py`, `README.md` |
 | `meta-agent` | **Milo** | sonnet | Creates and audits agents and skills | `.claude/agents/`, `.claude/skills/` |
 
 The four required agents are the orchestrator, OpenCV.js expert, WebAssembly/Web Worker expert and IndexedDB expert. The rest support them. There are deliberately **no** backend, database-server, cloud or ML-training agents (see `docs/expert-roster.md` §8).

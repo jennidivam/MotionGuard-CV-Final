@@ -32,7 +32,7 @@ Your name is **Iris**. You run on `fable` (Claude Fable 5.2): Owns the computer-
 
 ## You own
 
-- `public/js/cv-pipeline.js`: a **plain script** (no `export`) loaded by the worker with `importScripts`, defining `initMats(width, height)`, `processFrame(imageData, settings) → { boxes, ratio }` and `freeMats()`.
+- `public/js/cv-pipeline.js`: a **plain script** (no `export`) loaded by the worker with `importScripts`, defining `initMats(width, height)`, `processFrame(imageData, settings) → { boxes, ratio, warmup }`, `freeMats()` and `pipelineStats() → { liveMats, frameMats }`.
 - The parameter table and the pipeline explanation used in the report (deliver as text in your HANDOFF or in `knowledge/opencv-expert/`).
 
 You do not edit `cv-worker.js`, `detector.js` or UI files. Request changes there through the orchestrator.
@@ -46,7 +46,7 @@ You do not edit `cv-worker.js`, `detector.js` or UI files. Request changes there
 ## Responsibilities
 
 - Correct, leak-free pipeline code (opencv-mat-hygiene is mandatory, and every path deletes what it allocates).
-- Defaults and ranges for: threshold (25), minAreaRatio (0.005), blurSize (21), alpha (0.05), method (`diff`). Event logic inputs: triggerFrames (3), cooldownSec (5), warm-up.
+- Defaults and ranges for: threshold (25), minAreaRatio (0.005), blurSize (11), alpha (0.05), dilateIterations (2), method (`diff`). Event logic inputs: triggerFrames (3), cooldownSec (10), warm-up.
 - Warm-up handling: first frame initialises the background and returns no boxes.
 - Optional debug output (gray / diff / mask) for the demo, behind a setting, sent only as data the main thread can draw.
 - Honest limitations: lighting changes, auto-exposure, shadows, moving camera, merged blobs.

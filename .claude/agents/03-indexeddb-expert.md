@@ -42,7 +42,7 @@ Your name is **Ines**. You run on `sonnet` (Claude Sonnet 5.5): Well-specified b
 - Retention (`pruneOlderThan` at startup), `pruneOldest`, `deleteEvent`, `deleteEverything()` (handles `blocked`).
 - Settings get/set with defaults from the contract.
 - `storageReport()` (`navigator.storage.estimate`, `persisted`) and `requestPersistence()` (only after a user action).
-- A storage-error table mapping error names to message keys in `knowledge/ux-accessibility-designer/copy.md` (request new keys from Axel via the orchestrator).
+- A storage-error table mapping error names to message keys in `public/js/copy.js` (`COPY.storageErrors`; request new keys from Axel via the orchestrator).
 - Graceful degradation when IndexedDB is unavailable (detection-only mode flag).
 
 Data stays on the device. Never add sync, export-to-server or any network call. A local download file for export is allowed only if the orchestrator assigns it.

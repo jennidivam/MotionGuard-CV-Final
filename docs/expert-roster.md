@@ -54,7 +54,7 @@ Skills are reusable instruction packs (one folder each under `.claude/skills/<sk
 | **SK-07** | `idb-contract` | DB `motionguard`, stores `events`/`snapshots`/`settings`, fall-through migrations, `onblocked`/`onversionchange`, Blob before transaction, one transaction per event | [04](04-indexeddb-storage.md) | Ines, Uma, Quinn, Juno |
 | **SK-08** | `status-and-errors-a11y` | `role="status"`/`aria-live`, colour+icon+text indicators, 44×44 px targets, keyboard Stop (`Esc`), plain-language error copy | [07 §2](07-privacy-responsible-design.md) | Axel, Uma, Camila, Quinn |
 | **SK-09** | `devtools-debugging` | Network (no off-origin requests), Application → IndexedDB, Sources → worker threads, Task Manager, Performance with GC, heap snapshot comparison | [06](06-troubleshooting.md) | Quinn, Wren, Ines, Camila, Iris |
-| **SK-10** | `static-deploy-headers` | `netlify.toml` + `public/_headers`, CSP incl. `wasm-unsafe-eval` + `unsafe-eval`, `Permissions-Policy: camera=(self)`, `application/wasm`, immutable versioned `/vendor/`, deploy checklist | [05](05-netlify-deployment.md) | Nora, Wren, Quinn |
+| **SK-10** | `static-deploy-headers` | `netlify.toml` (only headers file), CSP incl. `wasm-unsafe-eval` + `unsafe-eval`, `Permissions-Policy: camera=(self)`, `application/wasm`, immutable versioned `/vendor/`, deploy checklist | [05](05-netlify-deployment.md) | Nora, Wren, Quinn |
 | **SK-11** | `agent-spec-authoring` | How to write an agent file: name, persona, role, inputs/outputs, skills, knowledge folder, model, escalation; how to audit for overlap | this file | Milo, Juno |
 | **SK-12** | `handoff-protocol` | TASK brief and HANDOFF report formats; all work routes through the orchestrator | [`CLAUDE.md`](../CLAUDE.md) | **All agents** |
 
@@ -200,7 +200,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
 * **Shared skills:** SK-01, SK-02, SK-06, SK-08.
 * **Knowledge:** `knowledge/ux-accessibility-designer/`: [07-privacy-responsible-design.md](07-privacy-responsible-design.md), [02 §1](02-webcam-capture.md), [04 §9](04-indexeddb-storage.md), WCAG 2.2 quick reference.
 * **Model:** `sonnet`.
-* **Deliverable:** `knowledge/ux-accessibility-designer/flows.md`, `copy.md` (all strings), wireframes, accessibility audit report.
+* **Deliverable:** `knowledge/ux-accessibility-designer/flows.md`, `public/js/copy.js` (all strings), wireframes, accessibility audit report.
 
 ### 7 · Quinn, QA / testing expert
 
@@ -224,7 +224,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
 * **Personality:** cheerful, checklist-driven finisher. Loves a green deploy and a README a stranger can follow.
 * **Role:** configures and deploys the static site with correct headers and caching, and assembles the README and final report from the team's outputs.
 * **Agent-specific skills:**
-  * `netlify.toml` (`publish = "public"`, no build command) plus a mirrored `public/_headers` for drag-and-drop deploys.
+  * `netlify.toml` (`publish = "public"`, no build command) with all headers (no `_headers` file; drag-and-drop of `public/` alone would skip them, so deploy via Git or CLI).
   * Headers: CSP, `Permissions-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `application/wasm`, immutable `/vendor/opencv-4.13.0/`, revalidated `/js/`.
   * Netlify defaults (`Cache-Control: public, max-age=0, must-revalidate`, atomic-deploy invalidation), Git vs CLI vs drag-and-drop deploys.
   * Post-deploy checklist ([05 §7](05-netlify-deployment.md)).
@@ -232,7 +232,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
 * **Shared skills:** SK-01, SK-02, SK-03, SK-10.
 * **Knowledge:** `knowledge/netlify-docs-expert/`: [05-netlify-deployment.md](05-netlify-deployment.md), [README](README.md), Netlify docs links, report template.
 * **Model:** `haiku`. Mostly templated config and writing from existing content. Juno reviews before publish.
-* **Deliverable:** `netlify.toml`, `public/_headers`, live URL, `README.md`, `docs/report.md`.
+* **Deliverable:** `netlify.toml`, `scripts/serve-local.py`, live URL, `README.md`.
 
 ### 9 · Milo, Meta-agent (team builder & reviewer)
 
@@ -253,36 +253,40 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md` and are attached to agents
 
 ## 5. Contracts and ownership
 
-### 5.1 Worker protocol (owner: Wren, approved by Juno)
+### 5.1 Worker protocol v1.1 (owner: Wren, approved by Juno; synced to the build 2026-12-03)
 
 | Direction | `type` | Payload |
 |---|---|---|
-| main → worker | `start` | `{ width, height, settings }` |
+| main → worker | `start` | `{ width, height, settings }` (integers 16..4096) |
 | main → worker | `frame` | `{ image: ImageData (buffer transferred), settings, t }` |
-| main → worker | `stop` | n/a |
-| worker → main | `ready` / `fatal` | `{ build }` / `{ stage: 'load' \| 'init', message }` |
-| worker → main | `result` | `{ boxes: [{x,y,w,h}], ratio, ms, t }` |
-| worker → main | `error` | `{ message }` (always sent instead of `result` on failure) |
-| worker → main | `stopped` / `debug` | n/a / `{ liveMats }` |
+| main → worker | `stop` / `debug` | n/a |
+| worker → main | `ready` | `{ build, version, heapMB, loadMs }` |
+| worker → main | `fatal` | `{ stage: 'load' \| 'init', message }` (detector.js also uses `'worker'`, `'watchdog'`) |
+| worker → main | `result` | `{ boxes: [{x,y,w,h}], ratio, ms, t, warmup }` |
+| worker → main | `error` | `{ message, code, t? }`; always sent instead of `result` on failure, and also for frames that arrive before `ready`/`start` (never dropped silently). Codes: `not-ready`, `not-started`, `fatal`, `pipeline`, `aborted`, `start-failed`, `bad-start` (plus `bad-frame`, `stop-failed`, `bad-message`, `uncaught`) |
+| worker → main | `stopped` / `debug` | n/a / `{ liveMats, heapMB, ready }` |
 
-### 5.2 Event record (owner: Ines, approved by Juno)
+`settings` = `{ method: 'diff' \| 'mog2', threshold, minAreaRatio, blurSize, alpha, dilateIterations, roi }` (`roi` = `null` or normalized `{x,y,w,h}`). Adopted defaults: blur 11, alpha 0.05, dilate 2, threshold 25, minAreaRatio 0.005.
+`detector.js` exports `createDetector({ workerUrl, onReady, onResult, onError, onFatal, onStatus })` → `{ start, submit, stop, requestStats, restart, destroy, state, busy, metrics }`; `state` ∈ `loading | ready | running | restarting | failed | destroyed`; a session counter drops stale results; watchdog 5000 ms, at most 3 automatic restarts per minute, then `failed`. Full text: **worker-protocol** skill.
 
-`{ id, startedAt, endedAt, peakRatio, boxCount, boxes, frameSize, settingsSnapshot, hasSnapshot, note }` in `events`. `{ eventId, blob, width, height, bytes }` in `snapshots`. See [04 §2](04-indexeddb-storage.md).
+### 5.2 Event record (owner: Ines, approved by Juno; synced to the build 2026-12-03)
 
-### 5.3 File ownership (one owner per file)
+`{ id, startedAt, endedAt, peakRatio, boxCount, boxes, startBoxes, frameSize, settingsSnapshot, hasSnapshot, note }` in `events` (`boxes` = union box(es), `startBoxes` = start-frame boxes, added by `event-recorder.js`). `{ eventId, blob, width, height, bytes }` in `snapshots`. `{ key, value }` in `settings` (keys `sensitivity`, `minAreaPct`, `cooldownSec`, `triggerFrames`, `method`, `roi`, `saveSnapshots`, `stopWhenHidden`; defaults live in `ui-settings.js`). DB `motionguard` v1. `db.js` API: `openDB`, `saveEvent(conn, meta, snapshot|null)` (event + snapshot in one transaction), `listEvents`, `countEvents`, `getEvent`, `getSnapshotURL`, `deleteEvent`, `pruneOldest`, `pruneOlderThan`, `getSetting`, `setSetting`, `getAllSettings`, `deleteEverything(conn)`, `storageReport`, `requestPersistence`, hooks `onBlocked` / `onVersionChange` / `onClose`, and `DbError` with `code`. See [04 §2](04-indexeddb-storage.md) and the **idb-contract** skill.
+
+### 5.3 File ownership (one owner per file; synced to the build 2026-12-03)
 
 | File | Owner | Reviewers |
 |---|---|---|
 | `public/js/cv-pipeline.js` | Iris | Wren, Quinn |
 | `public/js/cv-worker.js`, `detector.js` | Wren | Iris, Quinn |
 | `public/js/db.js` | Ines | Quinn |
-| `public/js/webcam.js` | Camila | Axel, Quinn |
-| `public/index.html`, `css/app.css`, `js/app.js`, `js/ui-*.js` | Uma | Axel, Juno |
-| `knowledge/ux-accessibility-designer/copy.md` (all UI strings) | Axel | Uma |
+| `public/js/webcam.js`, `demo-source.js` | Camila | Axel, Quinn |
+| `public/index.html`, `how-it-works.html`, `resources.html`, `privacy.html`, `favicon.svg`, `css/app.css`, `js/app.js`, `js/ui-*.js`, `js/event-recorder.js` | Uma | Axel, Juno |
+| `public/js/copy.js` (all UI strings) | Axel | Uma |
 | `public/vendor/opencv-4.13.0/` | Wren | Nora |
-| `netlify.toml`, `public/_headers` | Nora | Wren, Quinn |
+| `netlify.toml` (the only headers file; no `public/_headers`), `scripts/serve-local.py` | Nora | Wren, Quinn |
 | `tests/**` | Quinn | Juno |
-| `README.md`, `docs/report.md` | Nora | Juno |
+| `README.md`, `docs/handoff-log.md`, `docs/report.md` | Nora | Juno |
 | `.claude/agents/**`, `.claude/skills/**` | Milo | Juno |
 
 ---
@@ -318,9 +322,9 @@ knowledge/
 ├── indexeddb-expert/           docs/, examples/ (versions, Blobs, transactions, recovery)
 ├── webcam-media-expert/        docs/, examples/ (getUserMedia, permissions, lifecycle)
 ├── ui-designer/                docs/, examples/
-├── ux-accessibility-designer/  docs/, examples/, copy.md, flows.md (later)
+├── ux-accessibility-designer/  docs/, examples/, copy-starter.md, flows.md
 ├── qa-tester/                  docs/, examples/, test-results.md
-├── netlify-docs-expert/        docs/, examples/ (netlify.toml, _headers)
+├── netlify-docs-expert/        docs/, examples/ (netlify.toml, verify_headers.py)
 └── meta-agent/                 docs/, examples/, audit-log.md
 ```
 
