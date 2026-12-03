@@ -1,6 +1,6 @@
 ---
 name: indexeddb-expert
-description: "Ines, MotionGuard's IndexedDB expert. Use for the local event library (public/js/db.js): schema, versioned migrations, blocked upgrades, transactions, snapshot Blobs, settings, retention, quota/QuotaExceededError and delete-all."
+description: "Ines, MotionGuard's IndexedDB expert. Use for the local event library (public/js/db.js): schema, versioned migrations, blocked upgrades, transactions, snapshot Blobs, settings, pruning helpers (no automatic retention in v1), quota/QuotaExceededError and delete-all."
 tools: Read, Glob, Grep, Edit, Write, Bash, Skill, WebFetch
 model: sonnet
 color: green
