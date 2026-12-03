@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>MotionGuard</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/ui-pages.js"></script>
+</head>
+<body data-page="resources">
+<a class="skip-link" href="#main" data-copy="extra:skip"></a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28"><span data-copy="app.title"></span></a>
+    <nav class="site-nav" data-copy-label="nav.label">
+      <ul>
+        <li><a href="index.html" data-page="app" data-copy="nav.app"></a></li>
+        <li><a href="how-it-works.html" data-page="how" data-copy="nav.how"></a></li>
+        <li><a href="resources.html" data-page="resources" data-copy="nav.resources"></a></li>
+        <li><a href="privacy.html" data-page="privacy" data-copy="nav.privacy"></a></li>
+      </ul>
+    </nav>
+    <div class="header-badges">
+      <span id="cam-indicator" class="cam-indicator" hidden><span class="cam-dot" aria-hidden="true"></span><span id="cam-indicator-text"></span></span>
+      <span class="badge privacy-badge"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Zm-1.2 14-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6Z" fill="currentColor"/></svg><span data-copy="indicator.privacyBadge"></span></span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="page" tabindex="-1">
+  <div id="page-root"></div>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p data-copy="footer.line"></p>
+    <p><a id="footer-source" href="https://github.com/jennidivam/MotionGuard-CV-Final"></a></p>
+  </div>
+</footer>
+</body>
+</html>

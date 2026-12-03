@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>MotionGuard</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-page="app">
+<a class="skip-link" href="#main" data-copy="extra:skip"></a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28"><span data-copy="app.title"></span></a>
+    <nav class="site-nav" data-copy-label="nav.label">
+      <ul>
+        <li><a href="index.html" data-page="app" data-copy="nav.app"></a></li>
+        <li><a href="how-it-works.html" data-page="how" data-copy="nav.how"></a></li>
+        <li><a href="resources.html" data-page="resources" data-copy="nav.resources"></a></li>
+        <li><a href="privacy.html" data-page="privacy" data-copy="nav.privacy"></a></li>
+      </ul>
+    </nav>
+    <div class="header-badges">
+      <span id="cam-indicator" class="cam-indicator" hidden><span class="cam-dot" aria-hidden="true"></span><span id="cam-indicator-text"></span></span>
+      <span class="badge privacy-badge"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Zm-1.2 14-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6Z" fill="currentColor"/></svg><span data-copy="indicator.privacyBadge"></span></span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="app" tabindex="-1">
+  <section class="hero" aria-labelledby="app-title">
+    <h1 id="app-title" data-copy="app.title"></h1>
+    <p class="tagline" data-copy="app.tagline"></p>
+    <p data-copy="app.intro"></p>
+    <p class="scope" data-copy="app.scope"></p>
+  </section>
+
+  <div id="banner-alert" class="banner banner-alert" role="alert"></div>
+  <div id="banner-status" class="banner" role="status"></div>
+
+  <div class="layout">
+    <div class="col-primary">
+      <section class="card live" aria-labelledby="live-title">
+        <h2 id="live-title" class="sr-only" data-copy="extra:livePreview"></h2>
+        <p class="notice" data-copy="notice.beforeStart"></p>
+        <div class="controls">
+          <button id="btn-start" class="btn primary lg" type="button" aria-disabled="true" aria-describedby="start-help" data-copy="buttons.start"></button>
+          <button id="btn-demo" class="btn lg" type="button" aria-disabled="true" aria-describedby="start-help" data-copy="buttons.demo"></button>
+          <button id="btn-stop" class="btn danger lg" type="button" hidden data-copy="buttons.stop"></button>
+        </div>
+        <p id="start-help" class="hint" data-copy="notice.startDisabled"></p>
+        <p id="permission-hint" class="hint hint-strong" hidden data-copy="notice.permissionHint"></p>
+        <progress id="load-progress" class="load-progress" data-copy-label="status.loading"></progress>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <div id="error" class="error-box" role="alert"></div>
+
+        <div class="stage" id="stage">
+          <video id="video" muted playsinline data-copy-label="extra:livePreview"></video>
+          <canvas id="overlay"></canvas>
+          <p id="stage-empty" class="stage-empty" data-copy="status.cameraOff"></p>
+          <span id="stage-pill" class="stage-pill" hidden aria-hidden="true"></span>
+        </div>
+
+        <div class="live-row">
+          <p class="motion" id="motion" data-state="idle"><span class="motion-dot" aria-hidden="true"></span><span class="motion-label" data-copy="motion.label"></span>: <strong id="motion-state"></strong></p>
+          <p class="counter"><span data-copy="motion.eventCounter"></span>: <strong id="count-session">0</strong></p>
+          <p class="counter"><span data-copy="motion.eventCounterTotal"></span>: <strong id="count-saved">0</strong></p>
+        </div>
+
+        <div class="zone">
+          <h3 data-copy="settings.roi.label"></h3>
+          <p id="zone-help" class="hint" data-copy="settings.roi.help"></p>
+          <div class="zone-row">
+            <button id="btn-clear-zone" class="btn small" type="button" data-copy="buttons.clearZone"></button>
+            <p id="zone-state" class="zone-state"></p>
+          </div>
+          <p class="hint" data-copy="settings.roi.keyboardNote"></p>
+        </div>
+      </section>
+
+      <section class="card perf" aria-labelledby="perf-title">
+        <h2 id="perf-title" data-copy="perf.heading"></h2>
+        <dl class="perf-grid">
+          <div><dt data-copy="perf.fps"></dt><dd id="perf-fps">–</dd></div>
+          <div><dt data-copy="perf.workerMs"></dt><dd id="perf-ms">–</dd></div>
+          <div><dt data-copy="perf.wasmMemory"></dt><dd id="perf-heap">–</dd></div>
+          <div><dt data-copy="perf.liveMats"></dt><dd id="perf-mats">–</dd></div>
+        </dl>
+        <p class="hint" data-copy="perf.help"></p>
+      </section>
+    </div>
+
+    <div class="col-secondary">
+      <section class="card settings" aria-labelledby="settings-title">
+        <h2 id="settings-title" data-copy="settings.heading"></h2>
+        <p class="hint" data-copy="settings.saved"></p>
+        <div id="settings-body" class="settings-body"></div>
+      </section>
+
+      <section class="card timeline" aria-labelledby="timeline-title">
+        <h2 id="timeline-title" tabindex="-1" data-copy="timeline.heading"></h2>
+        <p class="hint" data-copy="timeline.description"></p>
+        <p class="hint" data-copy="timeline.where"></p>
+        <p class="hint" data-copy="app.sharedComputer"></p>
+        <p id="timeline-empty" class="empty" data-copy="timeline.empty" hidden></p>
+        <ul id="event-list" class="event-list"></ul>
+        <div class="timeline-actions">
+          <button id="btn-more" class="btn" type="button" hidden data-copy="timeline.loadMore"></button>
+          <button id="btn-persist" class="btn small" type="button" data-copy="buttons.persist"></button>
+        </div>
+        <div class="danger-zone">
+          <button id="btn-reset" class="btn danger-outline" type="button" data-copy="buttons.deleteAll"></button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div id="toast" class="toast" aria-hidden="true" hidden></div>
+
+<dialog id="dlg-confirm" class="dialog" aria-labelledby="dlg-confirm-title" aria-describedby="dlg-confirm-body">
+  <h2 id="dlg-confirm-title"></h2>
+  <p id="dlg-confirm-body"></p>
+  <div class="dialog-actions">
+    <button id="dlg-confirm-cancel" class="btn" type="button"></button>
+    <button id="dlg-confirm-ok" class="btn danger" type="button"></button>
+  </div>
+</dialog>
+
+<dialog id="dlg-review" class="dialog dialog-wide" aria-labelledby="dlg-review-title">
+  <h2 id="dlg-review-title" tabindex="-1"></h2>
+  <div class="review-frame" id="review-frame">
+    <img id="review-img" alt="" hidden>
+    <canvas id="review-overlay"></canvas>
+    <p id="review-nosnap" class="review-nosnap" hidden></p>
+  </div>
+  <dl id="review-details" class="review-details"></dl>
+  <div class="dialog-actions">
+    <button id="review-delete" class="btn danger-outline" type="button"></button>
+    <button id="review-close" class="btn primary" type="button"></button>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p data-copy="footer.line"></p>
+    <p><a id="footer-source" href="https://github.com/jennidivam/MotionGuard-CV-Final"></a></p>
+  </div>
+</footer>
+</body>
+</html>
